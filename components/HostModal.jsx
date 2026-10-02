@@ -240,6 +240,9 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
       custom_locations: JSON.stringify(formData.custom_locations)
     };
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
     try {
       const url = host ? `/api/hosts/${host.id}` : '/api/hosts';
       const method = host ? 'PUT' : 'POST';
@@ -247,7 +250,8 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
 
       const data = await res.json();
@@ -258,8 +262,13 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
       onSave(data.host);
       onClose();
     } catch (err) {
-      setError(err.message);
+      if (err.name === 'AbortError') {
+        setError('Request timed out while validating and applying Nginx configuration. Please check Nginx status on your server.');
+      } else {
+        setError(err.message || 'An unexpected error occurred while saving.');
+      }
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   };

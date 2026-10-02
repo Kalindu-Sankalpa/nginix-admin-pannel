@@ -40,7 +40,7 @@ echo "🛡️ [3/6] Configuring secure sudoers permission for Nginx commands..."
 SUDOERS_FILE="/etc/sudoers.d/nginxpulse"
 cat <<EOF > "$SUDOERS_FILE"
 # NginxPulse permission rules
-$CURRENT_USER ALL=(ALL) NOPASSWD: /usr/sbin/nginx -t, /usr/sbin/nginx -s reload, /bin/systemctl reload nginx, /bin/systemctl restart nginx, /bin/systemctl is-active nginx, /usr/bin/certbot, /bin/cp, /bin/ln, /bin/rm, /bin/mkdir, /usr/bin/cp, /usr/bin/ln, /usr/bin/rm, /usr/bin/mkdir
+$CURRENT_USER ALL=(ALL) NOPASSWD: /usr/sbin/nginx, /usr/sbin/nginx -t, /usr/sbin/nginx -s *, /bin/systemctl start nginx, /bin/systemctl stop nginx, /bin/systemctl reload nginx, /bin/systemctl restart nginx, /bin/systemctl is-active nginx, /usr/bin/systemctl start nginx, /usr/bin/systemctl stop nginx, /usr/bin/systemctl reload nginx, /usr/bin/systemctl restart nginx, /usr/bin/systemctl is-active nginx, /usr/bin/certbot, /bin/cp, /bin/ln, /bin/rm, /bin/mkdir, /bin/chmod, /usr/bin/cp, /usr/bin/ln, /usr/bin/rm, /usr/bin/mkdir, /usr/bin/chmod
 EOF
 chmod 0440 "$SUDOERS_FILE"
 
