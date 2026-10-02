@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Navbar from '@/components/Navbar';
 import Sidebar from '@/components/Sidebar';
 import HostModal from '@/components/HostModal';
+import ImportHostModal from '@/components/ImportHostModal';
 import { 
   Globe, 
   Plus, 
@@ -17,7 +18,8 @@ import {
   CheckCircle2, 
   AlertCircle,
   Layers,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Download
 } from 'lucide-react';
 
 export default function HostsPage() {
@@ -26,7 +28,9 @@ export default function HostsPage() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedHost, setSelectedHost] = useState(null);
+
 
   const fetchHosts = async () => {
     try {
@@ -93,17 +97,28 @@ export default function HostsPage() {
               </p>
             </div>
 
-            <button
-              onClick={() => {
-                setSelectedHost(null);
-                setIsModalOpen(true);
-              }}
-              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-cyan-950/40 active:scale-95"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Create Proxy Host</span>
-            </button>
+            <div className="flex items-center space-x-3">
+              <button
+                onClick={() => setIsImportModalOpen(true)}
+                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+              >
+                <Download className="h-4 w-4 text-cyan-400" />
+                <span>Import Existing Config</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setSelectedHost(null);
+                  setIsModalOpen(true);
+                }}
+                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-cyan-950/40 active:scale-95"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create Proxy Host</span>
+              </button>
+            </div>
           </div>
+
 
           {/* Filters Bar */}
           <div className="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 flex flex-wrap items-center justify-between gap-3">
@@ -331,6 +346,13 @@ export default function HostsPage() {
         onSave={() => fetchHosts()}
         host={selectedHost}
       />
+
+      <ImportHostModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImportSuccess={() => fetchHosts()}
+      />
     </div>
   );
 }
+

@@ -6,6 +6,7 @@ import Sidebar from '@/components/Sidebar';
 import StatusCard from '@/components/StatusCard';
 import HostModal from '@/components/HostModal';
 import SslModal from '@/components/SslModal';
+import ImportHostModal from '@/components/ImportHostModal';
 import { 
   Server, 
   Globe, 
@@ -21,7 +22,8 @@ import {
   Sparkles,
   ArrowRight,
   Activity,
-  History
+  History,
+  Download
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -35,8 +37,10 @@ export default function DashboardPage() {
   // Modals
   const [isHostModalOpen, setIsHostModalOpen] = useState(false);
   const [isSslModalOpen, setIsSslModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedHostForEdit, setSelectedHostForEdit] = useState(null);
   const [prefillApp, setPrefillApp] = useState(null);
+
 
   const loadData = async () => {
     try {
@@ -106,6 +110,14 @@ export default function DashboardPage() {
 
             <div className="flex items-center space-x-3">
               <button
+                onClick={() => setIsImportModalOpen(true)}
+                className="flex items-center space-x-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+              >
+                <Download className="h-4 w-4 text-cyan-400" />
+                <span>Import Existing</span>
+              </button>
+
+              <button
                 onClick={() => {
                   setSelectedHostForEdit(null);
                   setPrefillApp(null);
@@ -126,6 +138,7 @@ export default function DashboardPage() {
               </button>
             </div>
           </div>
+
 
           {/* Metric Status Cards Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -339,6 +352,13 @@ export default function DashboardPage() {
         onClose={() => setIsSslModalOpen(false)}
         onCertIssued={() => loadData()}
       />
+
+      <ImportHostModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onImportSuccess={() => loadData()}
+      />
     </div>
   );
 }
+

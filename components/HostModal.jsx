@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { parseNginxConfig } from '@/lib/nginx-parser';
 import { 
   Globe, 
   ShieldCheck, 
+
   Layers, 
   Settings2, 
   Plus, 
@@ -14,7 +16,9 @@ import {
   Lock, 
   Server,
   FolderOpen,
-  ArrowRightLeft
+  ArrowRightLeft,
+  Sparkles,
+  ClipboardPaste
 } from 'lucide-react';
 
 export default function HostModal({ isOpen, onClose, onSave, host = null, prefillData = null }) {
@@ -22,6 +26,9 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [certificates, setCertificates] = useState([]);
+  const [showPasteModal, setShowPasteModal] = useState(false);
+  const [pasteConfigText, setPasteConfigText] = useState('');
+
 
   // Form state
   const [formData, setFormData] = useState({
@@ -236,6 +243,41 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
     }
   };
 
+  const handleApplyPastedConfig = (e) => {
+    e.preventDefault();
+    if (!pasteConfigText.trim()) return;
+    try {
+      const parsed = parseNginxConfig(pasteConfigText);
+      setFormData(prev => ({
+        ...prev,
+        name: parsed.name || prev.name,
+        domain_names: parsed.domain_names.join(', '),
+        type: parsed.type,
+        forward_scheme: parsed.forward_scheme,
+        forward_host: parsed.forward_host,
+        forward_port: parsed.forward_port,
+        static_path: parsed.static_path,
+        spa_mode: parsed.spa_mode,
+        redirect_url: parsed.redirect_url,
+        redirect_code: parsed.redirect_code,
+        websocket_support: parsed.websocket_support,
+        ssl_enabled: parsed.ssl_enabled,
+        ssl_forced: parsed.ssl_forced,
+        hsts_enabled: parsed.hsts_enabled,
+        http2_enabled: parsed.http2_enabled,
+        client_max_body_size: parsed.client_max_body_size,
+        custom_nginx_config: parsed.custom_nginx_config || prev.custom_nginx_config,
+        ip_whitelist: parsed.ip_whitelist,
+        rate_limit_enabled: parsed.rate_limit_enabled,
+        rate_limit_burst: parsed.rate_limit_burst
+      }));
+      setShowPasteModal(false);
+      setPasteConfigText('');
+    } catch (err) {
+      setError('Failed to parse config: ' + err.message);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
       <div className="w-full max-w-3xl bg-[#0f172a] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
@@ -252,13 +294,59 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
               <p className="text-xs text-slate-400">Configure Nginx reverse proxy, domain routing & SSL certificate</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white text-lg font-bold px-2 py-1"
-          >
-            ✕
-          </button>
+          <div className="flex items-center space-x-2">
+            {!host && (
+              <button
+                type="button"
+                onClick={() => setShowPasteModal(!showPasteModal)}
+                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Paste & Auto-Fill</span>
+              </button>
+            )}
+            <button
+              onClick={onClose}
+              className="text-slate-400 hover:text-white text-lg font-bold px-2 py-1"
+            >
+              ✕
+            </button>
+          </div>
         </div>
+
+        {/* Inline Paste Modal / Drawer */}
+        {showPasteModal && (
+          <div className="p-4 bg-slate-900 border-b border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-cyan-300">📋 Paste Raw Nginx Configuration</span>
+              <button onClick={() => setShowPasteModal(false)} className="text-slate-400 text-xs hover:text-white">Close</button>
+            </div>
+            <textarea
+              rows={5}
+              placeholder="server {&#10;    listen 80;&#10;    server_name alict.kosuke-sahashi.space;&#10;    root /home/kosuke/al-ict-quiz;&#10;    ...&#10;}"
+              value={pasteConfigText}
+              onChange={e => setPasteConfigText(e.target.value)}
+              className="w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none focus:border-cyan-500"
+            />
+            <div className="flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setShowPasteModal(false)}
+                className="px-3 py-1 bg-slate-800 text-slate-300 rounded-lg text-xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyPastedConfig}
+                className="px-4 py-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg text-xs transition"
+              >
+                Apply to Form
+              </button>
+            </div>
+          </div>
+        )}
+
 
         {/* Tab Navigation */}
         <div className="flex border-b border-slate-800 bg-slate-900/50 px-6 space-x-2 pt-2">
