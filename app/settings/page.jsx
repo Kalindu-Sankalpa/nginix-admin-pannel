@@ -23,7 +23,9 @@ import {
   Download,
   Wifi,
   RefreshCw,
-  HardDrive
+  HardDrive,
+  Palette,
+  Sun
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -32,6 +34,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Toast } from '@/components/ui/toast';
+import ThemeToggle from '@/components/ThemeToggle';
 import { 
   parseCreationOptions, 
   serializeCredential, 
@@ -462,7 +465,23 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
-          {/* Section 2: PWA & Offline Engine Settings */}
+          {/* Section 2: Appearance & Theme Engine */}
+          <Card className="border-border bg-card/90 shadow-xl">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-border gap-3">
+              <div className="space-y-1">
+                <div className="flex items-center space-x-2 text-foreground">
+                  <Palette className="h-5 w-5 text-primary" />
+                  <CardTitle className="text-base">Appearance & Theme Engine</CardTitle>
+                </div>
+                <CardDescription>
+                  Switch between Grayscale Light, Dark, or automatic real-time synchronization with system OS preferences
+                </CardDescription>
+              </div>
+              <ThemeToggle variant="segmented" />
+            </CardHeader>
+          </Card>
+
+          {/* Section 3: PWA & Offline Engine Settings */}
           <Card className="border-border bg-card/90 shadow-xl">
             <CardHeader className="flex flex-row items-center justify-between pb-4 border-b border-border">
               <div className="space-y-1">
