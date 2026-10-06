@@ -2,11 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { parseNginxConfig } from '@/lib/nginx-parser';
+import { generateNginxConfig } from '@/lib/nginx-generator';
 import { 
   Globe, 
   ShieldCheck, 
-
-  Layers, 
   Settings2, 
   Plus, 
   Trash2, 
@@ -18,8 +17,18 @@ import {
   FolderOpen,
   ArrowRightLeft,
   Sparkles,
-  ClipboardPaste
+  ClipboardPaste,
+  FileCode,
+  X
 } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Select } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 export default function HostModal({ isOpen, onClose, onSave, host = null, prefillData = null }) {
   const [activeTab, setActiveTab] = useState('routing');
@@ -28,7 +37,6 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
   const [certificates, setCertificates] = useState([]);
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [pasteConfigText, setPasteConfigText] = useState('');
-
 
   // Form state
   const [formData, setFormData] = useState({
@@ -62,7 +70,6 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
   });
 
   useEffect(() => {
-    // Fetch available SSL certificates
     const fetchCerts = async () => {
       try {
         const res = await fetch('/api/ssl');
@@ -72,8 +79,10 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
         }
       } catch (e) {}
     };
-    fetchCerts();
-  }, []);
+    if (isOpen) {
+      fetchCerts();
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (host) {
@@ -122,13 +131,16 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
     } else if (prefillData) {
       setFormData(prev => ({
         ...prev,
-        name: prefillData.name || '',
-        domain_names: prefillData.domain || prefillData.suggestedDomain || '',
+        name: prefillData.name || 'VPS App',
+        domain_names: prefillData.suggestedDomain || '',
         forward_port: prefillData.port || 3000,
-        type: 'proxy'
+        forward_host: '127.0.0.1',
+        forward_scheme: 'http',
+        type: 'proxy',
+        websocket_support: true,
       }));
     } else {
-      // Reset form
+      // Default clean state
       setFormData({
         name: '',
         domain_names: '',
@@ -159,56 +171,36 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
         rate_limit_burst: 20
       });
     }
-    setError(null);
     setActiveTab('routing');
+    setError(null);
   }, [host, prefillData, isOpen]);
 
-  const handleAddAliasLocation = () => {
-    setFormData(prev => ({
-      ...prev,
-      custom_locations: [
-        ...prev.custom_locations,
-        { 
-          path: '/review-quiz/', 
-          type: 'alias', 
-          alias_path: `${prev.static_path || '/home/kosuke/al-ict-quiz'}/review-quiz/`, 
-          php_enabled: true, 
-          php_socket: 'unix:/var/run/php/php8.4-fpm.sock' 
-        }
-      ]
-    }));
-  };
-
-  const handleAddProxyLocation = () => {
-    setFormData(prev => ({
-      ...prev,
-      custom_locations: [
-        ...prev.custom_locations,
-        { 
-          path: '/api', 
-          type: 'proxy', 
-          forward_scheme: 'http', 
-          forward_host: '127.0.0.1', 
-          forward_port: 5000 
-        }
-      ]
-    }));
-  };
-
-
-  const handleRemoveLocation = (index) => {
-    setFormData(prev => ({
-      ...prev,
-      custom_locations: prev.custom_locations.filter((_, i) => i !== index)
-    }));
-  };
-
-  const handleLocationChange = (index, field, value) => {
-    setFormData(prev => {
-      const updated = [...prev.custom_locations];
-      updated[index] = { ...updated[index], [field]: value };
-      return { ...prev, custom_locations: updated };
-    });
+  const handleParseAndApply = () => {
+    if (!pasteConfigText.trim()) return;
+    try {
+      const parsed = parseNginxConfig(pasteConfigText);
+      setFormData(prev => ({
+        ...prev,
+        name: prev.name || (parsed.domain_names[0] ? `Imported: ${parsed.domain_names[0]}` : 'Imported Host'),
+        domain_names: parsed.domain_names.join(', '),
+        type: parsed.type || 'proxy',
+        forward_scheme: parsed.forward_scheme || 'http',
+        forward_host: parsed.forward_host || '127.0.0.1',
+        forward_port: parsed.forward_port || 3000,
+        static_path: parsed.static_path || '/var/www/html',
+        redirect_url: parsed.redirect_url || 'https://',
+        redirect_code: parsed.redirect_code || 301,
+        websocket_support: parsed.websocket_support,
+        ssl_enabled: parsed.ssl_enabled,
+        http2_enabled: parsed.http2_enabled,
+        client_max_body_size: parsed.client_max_body_size || '50M',
+        custom_locations: parsed.custom_locations || []
+      }));
+      setShowPasteModal(false);
+      setPasteConfigText('');
+    } catch (e) {
+      alert('Failed to parse config: ' + e.message);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -216,42 +208,30 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
     setLoading(true);
     setError(null);
 
-    // Parse domain names into array
-    const domains = formData.domain_names
-      .split(/[\s,]+/)
-      .map(d => d.trim().toLowerCase())
-      .filter(Boolean);
-
-    if (!formData.name.trim()) {
-      setError('Please provide a descriptive Host Name');
-      setLoading(false);
-      return;
-    }
-
-    if (domains.length === 0) {
-      setError('Please provide at least one domain name (e.g. quiz.masteracademy.lk)');
-      setLoading(false);
-      return;
-    }
-
-    const payload = {
-      ...formData,
-      domain_names: domains,
-      custom_locations: JSON.stringify(formData.custom_locations)
-    };
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
-
     try {
+      const domainsArray = formData.domain_names
+        .split(',')
+        .map(d => d.trim())
+        .filter(Boolean);
+
+      if (domainsArray.length === 0) {
+        throw new Error('Please specify at least one domain name or IP (e.g. app.example.com)');
+      }
+
+      const payload = {
+        ...formData,
+        domain_names: domainsArray,
+        forward_port: parseInt(formData.forward_port, 10) || 3000,
+        ssl_certificate_id: formData.ssl_certificate_id ? parseInt(formData.ssl_certificate_id, 10) : null
+      };
+
       const url = host ? `/api/hosts/${host.id}` : '/api/hosts';
       const method = host ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: controller.signal
+        body: JSON.stringify(payload)
       });
 
       const data = await res.json();
@@ -262,463 +242,356 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
       onSave(data.host);
       onClose();
     } catch (err) {
-      if (err.name === 'AbortError') {
-        setError('Request timed out while validating and applying Nginx configuration. Please check Nginx status on your server.');
-      } else {
-        setError(err.message || 'An unexpected error occurred while saving.');
-      }
+      setError(err.message);
     } finally {
-      clearTimeout(timeoutId);
       setLoading(false);
     }
   };
 
-  const handleApplyPastedConfig = (e) => {
-    e.preventDefault();
-    if (!pasteConfigText.trim()) return;
-    try {
-      const parsed = parseNginxConfig(pasteConfigText);
-      setFormData(prev => ({
-        ...prev,
-        name: parsed.name || prev.name,
-        domain_names: parsed.domain_names.join(', '),
-        type: parsed.type,
-        forward_scheme: parsed.forward_scheme,
-        forward_host: parsed.forward_host,
-        forward_port: parsed.forward_port,
-        static_path: parsed.static_path,
-        spa_mode: parsed.spa_mode,
-        redirect_url: parsed.redirect_url,
-        redirect_code: parsed.redirect_code,
-        websocket_support: parsed.websocket_support,
-        ssl_enabled: parsed.ssl_enabled,
-        ssl_forced: parsed.ssl_forced,
-        hsts_enabled: parsed.hsts_enabled,
-        http2_enabled: parsed.http2_enabled,
-        client_max_body_size: parsed.client_max_body_size,
-        custom_nginx_config: parsed.custom_nginx_config || prev.custom_nginx_config,
-        ip_whitelist: parsed.ip_whitelist,
-        rate_limit_enabled: parsed.rate_limit_enabled,
-        rate_limit_burst: parsed.rate_limit_burst
-      }));
-      setShowPasteModal(false);
-      setPasteConfigText('');
-    } catch (err) {
-      setError('Failed to parse config: ' + err.message);
-    }
+  const addLocation = () => {
+    setFormData(prev => ({
+      ...prev,
+      custom_locations: [
+        ...prev.custom_locations,
+        { path: '/api', proxy_pass: 'http://127.0.0.1:4000', websocket: false, custom_config: '' }
+      ]
+    }));
   };
 
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  const removeLocation = (idx) => {
+    setFormData(prev => ({
+      ...prev,
+      custom_locations: prev.custom_locations.filter((_, i) => i !== idx)
+    }));
+  };
+
+  const updateLocation = (idx, field, value) => {
+    setFormData(prev => {
+      const updated = [...prev.custom_locations];
+      updated[idx] = { ...updated[idx], [field]: value };
+      return { ...prev, custom_locations: updated };
+    });
+  };
+
+  // Generate live preview string
+  const selectedCert = certificates.find(c => c.id === parseInt(formData.ssl_certificate_id, 10));
+  let previewConfig = '';
+  try {
+    const domainsArray = formData.domain_names.split(',').map(d => d.trim()).filter(Boolean);
+    previewConfig = generateNginxConfig({
+      ...formData,
+      id: host?.id || 'new',
+      domain_names: domainsArray
+    }, selectedCert);
+  } catch (e) {
+    previewConfig = '# Incomplete configuration for preview';
+  }
 
   if (!isOpen) return null;
 
   return (
-    <div 
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn"
-    >
-      <div className="w-full max-w-3xl bg-[#0f172a] border border-slate-800 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
-        {/* Modal Header */}
-        <div className="px-6 py-4 border-b border-slate-800 bg-[#0c1220] flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="h-9 w-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400">
-              <Globe className="h-5 w-5" />
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent onClose={onClose} className="max-w-3xl w-full p-0 overflow-hidden max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <DialogHeader className="px-6 pt-6 pb-3 border-b border-border bg-card/50">
+          <div className="flex items-center justify-between pr-8">
+            <div className="flex items-center space-x-2.5">
+              <div className="h-9 w-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
+                {formData.type === 'static' ? <FolderOpen className="h-5 w-5" /> : formData.type === 'redirect' ? <ArrowRightLeft className="h-5 w-5" /> : <Globe className="h-5 w-5" />}
+              </div>
+              <div>
+                <DialogTitle className="text-base font-bold">
+                  {host ? `Edit Proxy Host: ${host.name}` : prefillData ? `Deploy App: ${prefillData.name}` : 'Create New Proxy Host'}
+                </DialogTitle>
+                <DialogDescription>
+                  Configure domain routing, reverse proxy targets, SSL encryption, and security policies
+                </DialogDescription>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-100">
-                {host ? `Edit Host: ${host.name}` : 'Create New Proxy / Host Block'}
-              </h2>
-              <p className="text-xs text-slate-400">Configure Nginx reverse proxy, domain routing & SSL certificate</p>
-            </div>
-          </div>
-          <div className="flex items-center space-x-2">
-            {!host && (
-              <button
-                type="button"
-                onClick={() => setShowPasteModal(!showPasteModal)}
-                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>Paste & Auto-Fill</span>
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-white text-lg font-bold px-2 py-1"
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPasteModal(true)}
+              className="text-xs hidden sm:flex items-center gap-1.5"
             >
-              ✕
-            </button>
+              <ClipboardPaste className="h-3.5 w-3.5" />
+              <span>Paste Nginx Conf</span>
+            </Button>
           </div>
-        </div>
 
-        {/* Inline Paste Modal / Drawer */}
-        {showPasteModal && (
-          <div className="p-4 bg-slate-900 border-b border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-cyan-300">📋 Paste Raw Nginx Configuration</span>
-              <button onClick={() => setShowPasteModal(false)} className="text-slate-400 text-xs hover:text-white">Close</button>
-            </div>
-            <textarea
-              rows={5}
-              placeholder="server {&#10;    listen 80;&#10;    server_name alict.kosuke-sahashi.space;&#10;    root /home/kosuke/al-ict-quiz;&#10;    ...&#10;}"
-              value={pasteConfigText}
-              onChange={e => setPasteConfigText(e.target.value)}
-              className="w-full bg-[#080d1a] border border-slate-700 rounded-xl p-3 text-xs text-slate-100 font-mono focus:outline-none focus:border-cyan-500"
-            />
-            <div className="flex justify-end space-x-2">
-              <button
-                type="button"
-                onClick={() => setShowPasteModal(false)}
-                className="px-3 py-1 bg-slate-800 text-slate-300 rounded-lg text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleApplyPastedConfig}
-                className="px-4 py-1 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold rounded-lg text-xs transition"
-              >
-                Apply to Form
-              </button>
-            </div>
+          {/* Touch-Friendly Tabs Navigation */}
+          <div className="pt-3">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+              <TabsList className="grid grid-cols-4 w-full h-9">
+                <TabsTrigger value="routing" className="text-xs">
+                  <Server className="h-3.5 w-3.5 mr-1 hidden sm:inline" />
+                  <span>Routing</span>
+                </TabsTrigger>
+                <TabsTrigger value="ssl" className="text-xs">
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1 hidden sm:inline" />
+                  <span>SSL Security</span>
+                </TabsTrigger>
+                <TabsTrigger value="advanced" className="text-xs">
+                  <Settings2 className="h-3.5 w-3.5 mr-1 hidden sm:inline" />
+                  <span>Rules</span>
+                </TabsTrigger>
+                <TabsTrigger value="preview" className="text-xs">
+                  <FileCode className="h-3.5 w-3.5 mr-1 hidden sm:inline" />
+                  <span>Conf Preview</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
-        )}
+        </DialogHeader>
 
-
-        {/* Tab Navigation */}
-        <div className="flex border-b border-slate-800 bg-slate-900/50 px-6 space-x-2 pt-2">
-          {[
-            { id: 'routing', label: 'Basic Routing', icon: Globe },
-            { id: 'ssl', label: 'SSL & HTTPS', icon: ShieldCheck },
-            { id: 'locations', label: 'Custom Paths', icon: Layers },
-            { id: 'advanced', label: 'Security & Advanced', icon: Settings2 },
-          ].map(tab => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`flex items-center space-x-2 px-4 py-2.5 text-xs font-semibold rounded-t-lg transition border-b-2 ${
-                  active
-                    ? 'border-cyan-400 text-cyan-300 bg-slate-800/40'
-                    : 'border-transparent text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Modal Body / Tabs Content */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        {/* Scrollable Form Body */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {error && (
-            <div className="p-4 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-start space-x-3">
-              <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
-              <div className="font-mono whitespace-pre-wrap">{error}</div>
+            <div className="p-3.5 rounded-xl bg-destructive/15 border border-destructive/30 text-destructive text-xs flex items-center space-x-2 animate-in fade-in">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
             </div>
           )}
 
-          {/* TAB 1: BASIC ROUTING */}
+          {/* TAB 1: Routing */}
           {activeTab === 'routing' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Host Friendly Name *
-                  </label>
-                  <input
-                    type="text"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="host-name">Host Name / Identifier</Label>
+                  <Input
+                    id="host-name"
                     required
-                    placeholder="e.g. Master Academy Quiz App"
                     value={formData.name}
                     onChange={e => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                    placeholder="e.g. Master Quiz App"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Host Type
-                  </label>
-                  <select
+                <div className="space-y-1.5">
+                  <Label htmlFor="host-type">Host Type</Label>
+                  <Select
+                    id="host-type"
                     value={formData.type}
                     onChange={e => setFormData({ ...formData, type: e.target.value })}
-                    className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl px-3.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                   >
-                    <option value="proxy">⚡ Reverse Proxy (Node.js / PM2 / Python / Next.js)</option>
-                    <option value="static">📁 Static Website (HTML / React / Vue build folder)</option>
-                    <option value="redirect">↗️ Redirection (HTTP 301 / 302)</option>
-                  </select>
+                    <option value="proxy">Reverse Proxy (Node, Python, Go, Docker)</option>
+                    <option value="static">Static SPA Website (HTML, React, Vite build)</option>
+                    <option value="redirect">Domain 301/302 Redirect</option>
+                  </Select>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1">
-                  Domain Names * <span className="text-slate-400 font-normal">(comma or space separated)</span>
-                </label>
-                <input
-                  type="text"
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="host-domains">Domain Names (Comma separated)</Label>
+                  <span className="text-[11px] text-muted-foreground">Wildcards & multi-domains supported</span>
+                </div>
+                <Input
+                  id="host-domains"
                   required
-                  placeholder="e.g. quiz.masteracademy.lk, www.quiz.masteracademy.lk"
                   value={formData.domain_names}
                   onChange={e => setFormData({ ...formData, domain_names: e.target.value })}
-                  className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500 font-mono"
+                  placeholder="quiz.masteracademy.lk, www.quiz.masteracademy.lk"
                 />
               </div>
 
-              {/* Type = Proxy */}
+              {/* Type specific fields */}
               {formData.type === 'proxy' && (
-                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
-                  <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold">
-                    <Server className="h-4 w-4" />
-                    <span>Upstream Destination (Local Port or Microservice)</span>
-                  </div>
+                <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-4">
+                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Server className="h-4 w-4 text-primary" />
+                    Upstream Forward Destination
+                  </span>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">Scheme</label>
-                      <select
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fwd-scheme" className="text-[11px] text-muted-foreground">Scheme</Label>
+                      <Select
+                        id="fwd-scheme"
                         value={formData.forward_scheme}
                         onChange={e => setFormData({ ...formData, forward_scheme: e.target.value })}
-                        className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200"
                       >
                         <option value="http">http://</option>
                         <option value="https">https://</option>
-                      </select>
+                      </Select>
                     </div>
 
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">Forward Host</label>
-                      <input
-                        type="text"
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fwd-host" className="text-[11px] text-muted-foreground">Forward Host IP</Label>
+                      <Input
+                        id="fwd-host"
+                        required
                         value={formData.forward_host}
                         onChange={e => setFormData({ ...formData, forward_host: e.target.value })}
-                        className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono"
+                        placeholder="127.0.0.1"
                       />
                     </div>
 
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">Forward Port</label>
-                      <input
+                    <div className="space-y-1.5">
+                      <Label htmlFor="fwd-port" className="text-[11px] text-muted-foreground">Forward Port</Label>
+                      <Input
+                        id="fwd-port"
                         type="number"
-                        placeholder="3000"
+                        required
                         value={formData.forward_port}
-                        onChange={e => setFormData({ ...formData, forward_port: Number(e.target.value) })}
-                        className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono"
+                        onChange={e => setFormData({ ...formData, forward_port: e.target.value })}
+                        placeholder="3000"
                       />
                     </div>
                   </div>
 
-                  <div className="pt-2 flex items-center justify-between border-t border-slate-800">
-                    <div className="flex items-center space-x-2">
-                      <Zap className="h-4 w-4 text-amber-400" />
-                      <div>
-                        <span className="text-xs font-medium text-slate-200">WebSockets Upgrade</span>
-                        <p className="text-[10px] text-slate-400">Required for live quiz timers, Next.js HMR & socket.io</p>
-                      </div>
+                  <div className="flex items-center justify-between pt-2 border-t border-border/60">
+                    <div>
+                      <Label className="text-xs font-semibold cursor-pointer">WebSocket Support</Label>
+                      <p className="text-[11px] text-muted-foreground">Sets Upgrade & Connection headers for Socket.io / realtime apps</p>
                     </div>
-                    <input
-                      type="checkbox"
+                    <Switch
                       checked={formData.websocket_support}
-                      onChange={e => setFormData({ ...formData, websocket_support: e.target.checked })}
-                      className="h-4 w-4 rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-cyan-500"
+                      onCheckedChange={checked => setFormData({ ...formData, websocket_support: checked })}
                     />
                   </div>
                 </div>
               )}
 
-              {/* Type = Static */}
               {formData.type === 'static' && (
-                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
-                  <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold">
-                    <FolderOpen className="h-4 w-4" />
-                    <span>Static Web Root Directory</span>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">Absolute Directory Path</label>
-                    <input
-                      type="text"
-                      placeholder="/var/www/master-academy/dist"
+                <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="static-path">Root Directory Path on VPS</Label>
+                    <Input
+                      id="static-path"
+                      required
                       value={formData.static_path}
                       onChange={e => setFormData({ ...formData, static_path: e.target.value })}
-                      className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono"
+                      placeholder="/var/www/my-frontend/dist"
+                      className="font-mono text-xs"
                     />
                   </div>
 
-                  <div className="pt-2 flex items-center justify-between border-t border-slate-800">
+                  <div className="flex items-center justify-between pt-2">
                     <div>
-                      <span className="text-xs font-medium text-slate-200">Single Page App (SPA) Routing Mode</span>
-                      <p className="text-[10px] text-slate-400">Enables try_files fallback to /index.html for React / Vue</p>
+                      <Label className="text-xs font-semibold cursor-pointer">SPA Mode (try_files $uri /index.html)</Label>
+                      <p className="text-[11px] text-muted-foreground">Routes subpaths to index.html for React Router & client-side routes</p>
                     </div>
-                    <input
-                      type="checkbox"
+                    <Switch
                       checked={formData.spa_mode}
-                      onChange={e => setFormData({ ...formData, spa_mode: e.target.checked })}
-                      className="h-4 w-4 rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-cyan-500"
+                      onCheckedChange={checked => setFormData({ ...formData, spa_mode: checked })}
                     />
                   </div>
                 </div>
               )}
 
-              {/* Type = Redirect */}
               {formData.type === 'redirect' && (
-                <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-4">
-                  <div className="flex items-center space-x-2 text-cyan-400 text-xs font-semibold">
-                    <ArrowRightLeft className="h-4 w-4" />
-                    <span>Redirection Target</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="md:col-span-2">
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">Target URL</label>
-                      <input
-                        type="text"
-                        placeholder="https://masteracademy.lk/new-portal"
+                <div className="p-4 rounded-xl bg-muted/30 border border-border space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="sm:col-span-2 space-y-1.5">
+                      <Label htmlFor="redir-url">Redirect Target URL</Label>
+                      <Input
+                        id="redir-url"
+                        required
                         value={formData.redirect_url}
                         onChange={e => setFormData({ ...formData, redirect_url: e.target.value })}
-                        className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono"
+                        placeholder="https://newdomain.com"
                       />
                     </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">HTTP Redirect Code</label>
-                      <select
+
+                    <div className="space-y-1.5">
+                      <Label htmlFor="redir-code">HTTP Status Code</Label>
+                      <Select
+                        id="redir-code"
                         value={formData.redirect_code}
-                        onChange={e => setFormData({ ...formData, redirect_code: Number(e.target.value) })}
-                        className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200"
+                        onChange={e => setFormData({ ...formData, redirect_code: parseInt(e.target.value, 10) })}
                       >
-                        <option value={301}>301 (Permanent Redirect)</option>
-                        <option value={302}>302 (Temporary Redirect)</option>
-                      </select>
+                        <option value="301">301 (Permanent)</option>
+                        <option value="302">302 (Temporary)</option>
+                      </Select>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Upload Size & Active Toggle */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+              {/* Status toggle */}
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-muted/20 border border-border">
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Max Upload File Size (client_max_body_size)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="50M"
-                    value={formData.client_max_body_size}
-                    onChange={e => setFormData({ ...formData, client_max_body_size: e.target.value })}
-                    className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-100 font-mono"
-                  />
-                  <p className="text-[10px] text-slate-500 mt-1">Allows student PDF slips, quiz attachments & papers</p>
+                  <Label className="text-xs font-semibold cursor-pointer">Host Status Enabled</Label>
+                  <p className="text-[11px] text-muted-foreground">If disabled, the site will be symlink-detached from sites-enabled</p>
                 </div>
-
-                <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-800">
-                  <div>
-                    <span className="text-xs font-semibold text-slate-200">Host Enabled</span>
-                    <p className="text-[10px] text-slate-400">Symlinks to Nginx sites-enabled</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={formData.enabled}
-                    onChange={e => setFormData({ ...formData, enabled: e.target.checked })}
-                    className="h-5 w-5 rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-cyan-500"
-                  />
-                </div>
+                <Switch
+                  checked={formData.enabled}
+                  onCheckedChange={checked => setFormData({ ...formData, enabled: checked })}
+                />
               </div>
             </div>
           )}
 
-          {/* TAB 2: SSL & HTTPS */}
+          {/* TAB 2: SSL Security */}
           {activeTab === 'ssl' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/20">
-                <div className="flex items-center space-x-3">
-                  <ShieldCheck className="h-6 w-6 text-cyan-400" />
-                  <div>
-                    <span className="text-xs font-bold text-cyan-200">Enable SSL / HTTPS Encryption</span>
-                    <p className="text-[11px] text-slate-300">Serves your application over secure port 443 with TLS</p>
-                  </div>
+              <div className="flex items-center justify-between p-4 rounded-xl bg-muted/30 border border-border">
+                <div>
+                  <Label className="text-xs font-bold text-foreground cursor-pointer flex items-center gap-1.5">
+                    <Lock className="h-4 w-4 text-emerald-400" />
+                    Enable SSL / TLS Encryption
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">Listens on port 443 with HTTPS certificates</p>
                 </div>
-                <input
-                  type="checkbox"
+                <Switch
                   checked={formData.ssl_enabled}
-                  onChange={e => setFormData({ ...formData, ssl_enabled: e.target.checked })}
-                  className="h-5 w-5 rounded bg-slate-900 border-slate-700 text-cyan-500 focus:ring-cyan-500"
+                  onCheckedChange={checked => setFormData({ ...formData, ssl_enabled: checked })}
                 />
               </div>
 
               {formData.ssl_enabled && (
-                <div className="space-y-4 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-300 mb-1">
-                      Select SSL Certificate
-                    </label>
-                    <select
+                <div className="space-y-4 p-4 rounded-xl bg-muted/20 border border-border animate-in fade-in">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ssl-cert">Select Installed Certificate</Label>
+                    <Select
+                      id="ssl-cert"
                       value={formData.ssl_certificate_id}
                       onChange={e => setFormData({ ...formData, ssl_certificate_id: e.target.value })}
-                      className="w-full bg-[#090d16] border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-500"
                     >
-                      <option value="">-- Choose an issued SSL certificate --</option>
+                      <option value="">-- Choose Let's Encrypt or Custom Certificate --</option>
                       {certificates.map(c => (
                         <option key={c.id} value={c.id}>
-                          {c.domain} ({c.provider}) — Expires: {c.expires_at ? new Date(c.expires_at).toLocaleDateString() : 'N/A'}
+                          {c.domain} ({c.provider}) {c.expires_at ? `— Expires: ${new Date(c.expires_at).toLocaleDateString()}` : ''}
                         </option>
                       ))}
-                    </select>
-                    {certificates.length === 0 && (
-                      <p className="text-[10px] text-amber-400 mt-1">
-                        No certificates found. You can issue a Let's Encrypt certificate in the 'SSL Certificates' section.
-                      </p>
-                    )}
+                    </Select>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-                    <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                    <div className="p-3 rounded-xl bg-card border border-border flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-medium text-slate-200">Force HTTPS</span>
-                        <p className="text-[10px] text-slate-400">Redirect port 80 to 443</p>
+                        <Label className="text-xs font-semibold">Force HTTPS</Label>
+                        <p className="text-[10px] text-muted-foreground">Redirect port 80 to 443</p>
                       </div>
-                      <input
-                        type="checkbox"
+                      <Switch
                         checked={formData.ssl_forced}
-                        onChange={e => setFormData({ ...formData, ssl_forced: e.target.checked })}
-                        className="h-4 w-4 rounded bg-slate-900 border-slate-700 text-cyan-500"
+                        onCheckedChange={checked => setFormData({ ...formData, ssl_forced: checked })}
                       />
                     </div>
 
-                    <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between">
+                    <div className="p-3 rounded-xl bg-card border border-border flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-medium text-slate-200">HTTP/2 Protocol</span>
-                        <p className="text-[10px] text-slate-400">High speed multiplexing</p>
+                        <Label className="text-xs font-semibold">HTTP/2 Support</Label>
+                        <p className="text-[10px] text-muted-foreground">High-speed multiplexing</p>
                       </div>
-                      <input
-                        type="checkbox"
+                      <Switch
                         checked={formData.http2_enabled}
-                        onChange={e => setFormData({ ...formData, http2_enabled: e.target.checked })}
-                        className="h-4 w-4 rounded bg-slate-900 border-slate-700 text-cyan-500"
+                        onCheckedChange={checked => setFormData({ ...formData, http2_enabled: checked })}
                       />
                     </div>
 
-                    <div className="p-3 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between">
+                    <div className="p-3 rounded-xl bg-card border border-border flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-medium text-slate-200">HSTS Strict Security</span>
-                        <p className="text-[10px] text-slate-400">Strict-Transport-Security</p>
+                        <Label className="text-xs font-semibold">HSTS Policy</Label>
+                        <p className="text-[10px] text-muted-foreground">Strict transport security</p>
                       </div>
-                      <input
-                        type="checkbox"
+                      <Switch
                         checked={formData.hsts_enabled}
-                        onChange={e => setFormData({ ...formData, hsts_enabled: e.target.checked })}
-                        className="h-4 w-4 rounded bg-slate-900 border-slate-700 text-cyan-500"
+                        onCheckedChange={checked => setFormData({ ...formData, hsts_enabled: checked })}
                       />
                     </div>
                   </div>
@@ -727,263 +600,210 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
             </div>
           )}
 
-          {/* TAB 3: CUSTOM PATHS */}
-          {activeTab === 'locations' && (
-            <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-semibold text-slate-200">Custom Sub-Paths & Quiz Folders</span>
-                  <p className="text-[10px] text-slate-400">Map quiz subpaths (e.g. /review-quiz/ or /topic-5-quiz/) to folders with PHP-FPM support</p>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <button
-                    type="button"
-                    onClick={handleAddAliasLocation}
-                    className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 border border-teal-500/30 text-xs font-semibold transition"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>➕ Add Quiz / Subfolder</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddProxyLocation}
-                    className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>➕ Add Proxy Subpath</span>
-                  </button>
-                </div>
-              </div>
-
-              {formData.custom_locations.length === 0 ? (
-                <div className="p-8 text-center rounded-xl bg-slate-900/40 border border-dashed border-slate-800 text-slate-500 text-xs space-y-2">
-                  <Layers className="h-6 w-6 mx-auto text-slate-600" />
-                  <p>No custom subpaths defined yet.</p>
-                  <p className="text-[11px] text-slate-400">
-                    Click <strong>"➕ Add Quiz / Subfolder"</strong> above to map subdirectories like <code>/review-quiz/</code> or <code>/topic-5-quiz/</code>.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {formData.custom_locations.map((loc, idx) => (
-                    <div key={idx} className="p-4 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3 shadow-md">
-                      <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
-                        <div className="flex items-center space-x-2">
-                          <span className="text-xs font-bold text-cyan-400">Path #{idx + 1}</span>
-                          <select
-                            value={loc.type || (loc.alias_path ? 'alias' : 'proxy')}
-                            onChange={e => handleLocationChange(idx, 'type', e.target.value)}
-                            className="bg-[#080d1a] border border-slate-700 rounded-lg px-2 py-0.5 text-[11px] text-slate-200"
-                          >
-                            <option value="alias">📁 Subfolder / PHP Quiz Alias</option>
-                            <option value="proxy">⚡ Reverse Proxy to Port</option>
-                          </select>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveLocation(idx)}
-                          className="text-rose-400 hover:text-rose-300 p-1 rounded-lg hover:bg-rose-950/30"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-
-                      {/* Location Type = Alias / Subfolder */}
-                      {(loc.type === 'alias' || (!loc.type && loc.alias_path)) ? (
-                        <div className="space-y-3">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div>
-                              <label className="block text-[10px] font-semibold text-slate-400 mb-1">
-                                Subpath URL (e.g. /review-quiz/ or /topic-5-quiz/)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="/review-quiz/"
-                                value={loc.path}
-                                onChange={e => handleLocationChange(idx, 'path', e.target.value)}
-                                className="w-full bg-[#080d1a] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[10px] font-semibold text-slate-400 mb-1">
-                                Target Local Directory (Alias)
-                              </label>
-                              <input
-                                type="text"
-                                placeholder="/home/kosuke/al-ict-quiz/review-quiz/"
-                                value={loc.alias_path || ''}
-                                onChange={e => handleLocationChange(idx, 'alias_path', e.target.value)}
-                                className="w-full bg-[#080d1a] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono"
-                              />
-                            </div>
-                          </div>
-
-                          <div className="p-3 rounded-lg bg-[#080d1a] border border-slate-800/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="flex items-center space-x-2">
-                              <input
-                                type="checkbox"
-                                checked={loc.php_enabled !== false}
-                                onChange={e => handleLocationChange(idx, 'php_enabled', e.target.checked)}
-                                className="h-4 w-4 rounded bg-slate-900 border-slate-700 text-teal-500"
-                              />
-                              <span className="text-[11px] font-medium text-slate-300">
-                                Enable PHP-FPM FastCGI Handler
-                              </span>
-                            </div>
-
-                            {loc.php_enabled !== false && (
-                              <div className="flex items-center space-x-1.5">
-                                <span className="text-[10px] text-slate-500">Socket:</span>
-                                <input
-                                  type="text"
-                                  placeholder="unix:/var/run/php/php8.4-fpm.sock"
-                                  value={loc.php_socket || 'unix:/var/run/php/php8.4-fpm.sock'}
-                                  onChange={e => handleLocationChange(idx, 'php_socket', e.target.value)}
-                                  className="bg-[#0f172a] border border-slate-700 rounded px-2 py-0.5 text-[10px] text-slate-300 font-mono w-56"
-                                />
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ) : (
-                        /* Location Type = Proxy */
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                          <div>
-                            <label className="block text-[10px] text-slate-400 mb-1">Path Prefix</label>
-                            <input
-                              type="text"
-                              placeholder="/api"
-                              value={loc.path}
-                              onChange={e => handleLocationChange(idx, 'path', e.target.value)}
-                              className="w-full bg-[#080d1a] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] text-slate-400 mb-1">Target Host</label>
-                            <input
-                              type="text"
-                              placeholder="127.0.0.1"
-                              value={loc.forward_host || '127.0.0.1'}
-                              onChange={e => handleLocationChange(idx, 'forward_host', e.target.value)}
-                              className="w-full bg-[#080d1a] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] text-slate-400 mb-1">Target Port</label>
-                            <input
-                              type="number"
-                              placeholder="5000"
-                              value={loc.forward_port || 5000}
-                              onChange={e => handleLocationChange(idx, 'forward_port', Number(e.target.value))}
-                              className="w-full bg-[#080d1a] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono"
-                            />
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-
-          {/* TAB 4: ADVANCED & SECURITY */}
+          {/* TAB 3: Advanced Rules */}
           {activeTab === 'advanced' && (
             <div className="space-y-4">
-              {/* Basic Auth */}
-              <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Lock className="h-4 w-4 text-amber-400" />
-                    <div>
-                      <span className="text-xs font-semibold text-slate-200">HTTP Basic Authentication (Password Shield)</span>
-                      <p className="text-[10px] text-slate-400">Require browser username & password before granting access</p>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={formData.basic_auth_enabled}
-                    onChange={e => setFormData({ ...formData, basic_auth_enabled: e.target.checked })}
-                    className="h-4 w-4 rounded bg-slate-900 border-slate-700 text-cyan-500"
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="max-body-size">Client Max Body Size (Upload Limit)</Label>
+                  <Input
+                    id="max-body-size"
+                    value={formData.client_max_body_size}
+                    onChange={e => setFormData({ ...formData, client_max_body_size: e.target.value })}
+                    placeholder="50M, 100M, 1G"
                   />
                 </div>
 
-                {formData.basic_auth_enabled && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Username</label>
-                      <input
-                        type="text"
-                        placeholder="admin"
-                        value={formData.basic_auth_user}
-                        onChange={e => setFormData({ ...formData, basic_auth_user: e.target.value })}
-                        className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200"
+                <div className="space-y-1.5">
+                  <Label htmlFor="ip-whitelist">IP Whitelist (Comma separated)</Label>
+                  <Input
+                    id="ip-whitelist"
+                    value={formData.ip_whitelist}
+                    onChange={e => setFormData({ ...formData, ip_whitelist: e.target.value })}
+                    placeholder="192.168.1.1, 10.0.0.0/24 (leave blank for public)"
+                  />
+                </div>
+              </div>
+
+              {/* Rate Limiting */}
+              <div className="p-4 rounded-xl bg-muted/20 border border-border space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-xs font-semibold">Rate Limiting (Anti-DDoS)</Label>
+                    <p className="text-[11px] text-muted-foreground">Throttles requests to prevent API abuse</p>
+                  </div>
+                  <Switch
+                    checked={formData.rate_limit_enabled}
+                    onCheckedChange={checked => setFormData({ ...formData, rate_limit_enabled: checked })}
+                  />
+                </div>
+
+                {formData.rate_limit_enabled && (
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] text-muted-foreground">Rate</Label>
+                      <Input
+                        value={formData.rate_limit_rate}
+                        onChange={e => setFormData({ ...formData, rate_limit_rate: e.target.value })}
+                        placeholder="10r/s"
                       />
                     </div>
-                    <div>
-                      <label className="block text-[11px] text-slate-400 mb-1">Password</label>
-                      <input
-                        type="password"
-                        placeholder="••••••••"
-                        value={formData.basic_auth_pass}
-                        onChange={e => setFormData({ ...formData, basic_auth_pass: e.target.value })}
-                        className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200"
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] text-muted-foreground">Burst</Label>
+                      <Input
+                        type="number"
+                        value={formData.rate_limit_burst}
+                        onChange={e => setFormData({ ...formData, rate_limit_burst: parseInt(e.target.value, 10) })}
+                        placeholder="20"
                       />
                     </div>
                   </div>
                 )}
               </div>
 
-              {/* IP Whitelist */}
-              <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
-                <span className="text-xs font-semibold text-slate-200">IP Whitelist / Access Filter</span>
-                <input
-                  type="text"
-                  placeholder="e.g. 192.168.1.10, 203.0.113.5 (Leave empty to allow all)"
-                  value={formData.ip_whitelist}
-                  onChange={e => setFormData({ ...formData, ip_whitelist: e.target.value })}
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono"
-                />
-                <p className="text-[10px] text-slate-500">If specified, only requests matching these IPs will be permitted</p>
+              {/* Basic Auth */}
+              <div className="p-4 rounded-xl bg-muted/20 border border-border space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-xs font-semibold">HTTP Basic Authentication</Label>
+                    <p className="text-[11px] text-muted-foreground">Password-protect entire host with htpasswd</p>
+                  </div>
+                  <Switch
+                    checked={formData.basic_auth_enabled}
+                    onCheckedChange={checked => setFormData({ ...formData, basic_auth_enabled: checked })}
+                  />
+                </div>
+
+                {formData.basic_auth_enabled && (
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] text-muted-foreground">Username</Label>
+                      <Input
+                        value={formData.basic_auth_user}
+                        onChange={e => setFormData({ ...formData, basic_auth_user: e.target.value })}
+                        placeholder="admin"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-[11px] text-muted-foreground">Password</Label>
+                      <Input
+                        type="password"
+                        value={formData.basic_auth_pass}
+                        onChange={e => setFormData({ ...formData, basic_auth_pass: e.target.value })}
+                        placeholder="••••••••"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
-              {/* Raw Custom Nginx Directives */}
-              <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
-                <span className="text-xs font-semibold text-slate-200">Advanced Custom Directives</span>
-                <p className="text-[10px] text-slate-400">Raw Nginx syntax injected directly into the server block</p>
-                <textarea
-                  rows={4}
-                  placeholder="# e.g. add_header X-Custom-Header 'MasterAcademy';"
-                  value={formData.custom_nginx_config}
-                  onChange={e => setFormData({ ...formData, custom_nginx_config: e.target.value })}
-                  className="w-full bg-[#090d16] border border-slate-700 rounded-lg p-3 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyan-500"
-                />
+              {/* Custom Locations */}
+              <div className="p-4 rounded-xl bg-muted/20 border border-border space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-xs font-semibold">Custom Location Blocks</Label>
+                    <p className="text-[11px] text-muted-foreground">Route subpaths (e.g. /api or /ws) to separate ports</p>
+                  </div>
+                  <Button type="button" variant="outline" size="sm" onClick={addLocation}>
+                    <Plus className="h-3.5 w-3.5 mr-1" />
+                    <span>Add Location</span>
+                  </Button>
+                </div>
+
+                {formData.custom_locations.map((loc, idx) => (
+                  <div key={idx} className="p-3 rounded-lg bg-card border border-border space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-foreground">Location #{idx + 1}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-6 w-6 text-destructive hover:bg-destructive/10"
+                        onClick={() => removeLocation(idx)}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <Input
+                        placeholder="Path: e.g. /api"
+                        value={loc.path}
+                        onChange={e => updateLocation(idx, 'path', e.target.value)}
+                        className="text-xs"
+                      />
+                      <Input
+                        placeholder="proxy_pass: e.g. http://127.0.0.1:4000"
+                        value={loc.proxy_pass}
+                        onChange={e => updateLocation(idx, 'proxy_pass', e.target.value)}
+                        className="text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
 
-          {/* Footer Controls */}
-          <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium rounded-xl transition"
-            >
-              Cancel
-            </button>
+          {/* TAB 4: Conf Preview */}
+          {activeTab === 'preview' && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-foreground">Nginx Syntax Preview</span>
+                <Badge variant="outline" className="text-[10px] text-primary border-primary/30">
+                  Auto-Generated
+                </Badge>
+              </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 text-xs font-bold rounded-xl transition shadow-lg shadow-cyan-950/40 active:scale-95 disabled:opacity-50"
-            >
-              <Check className="h-4 w-4" />
-              <span>{loading ? 'Applying to Nginx...' : (host ? 'Save & Reload' : 'Create & Deploy')}</span>
-            </button>
+              <pre className="p-4 rounded-xl bg-background border border-border font-mono text-[11px] text-foreground/90 whitespace-pre overflow-x-auto max-h-[350px]">
+                {previewConfig}
+              </pre>
+            </div>
+          )}
+
+          {/* Fixed Action Footer */}
+          <div className="pt-4 border-t border-border flex items-center justify-between">
+            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="gradient" size="sm" loading={loading}>
+              <Check className="h-4 w-4 mr-1.5" />
+              <span>{loading ? 'Saving...' : host ? 'Update Host' : 'Create & Apply Host'}</span>
+            </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+
+      {/* Submodal for Pasting Nginx Config */}
+      <Dialog open={showPasteModal} onOpenChange={setShowPasteModal}>
+        <DialogContent onClose={() => setShowPasteModal(false)}>
+          <DialogHeader>
+            <DialogTitle>Paste Existing Nginx Config</DialogTitle>
+            <DialogDescription>
+              Paste any raw server block to auto-populate the routing and upstream parameters.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-2">
+            <textarea
+              rows={8}
+              value={pasteConfigText}
+              onChange={e => setPasteConfigText(e.target.value)}
+              placeholder="server {&#10;    listen 80;&#10;    server_name myapp.com;&#10;    location / {&#10;        proxy_pass http://127.0.0.1:3000;&#10;    }&#10;}"
+              className="w-full bg-background border border-border rounded-xl p-3 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setShowPasteModal(false)}>
+              Cancel
+            </Button>
+            <Button variant="default" size="sm" onClick={handleParseAndApply}>
+              Extract & Apply
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Dialog>
   );
 }

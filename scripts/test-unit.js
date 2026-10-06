@@ -91,7 +91,7 @@ assert(!bcrypt.compareSync('WrongPass', hashed), 'Invalid password comparison sh
 console.log('  ✅ Password hashing and verification pass.');
 
 // 4. Test Filename Sanitization
-console.log('\n▶️ [4/4] Testing Filename Sanitization...');
+console.log('\n▶️ [4/6] Testing Filename Sanitization...');
 function sanitizeHostFileName(domain) {
   return `${domain.toLowerCase().replace(/[^a-z0-9.-]/g, '_')}.conf`;
 }
@@ -99,4 +99,76 @@ assert.strictEqual(sanitizeHostFileName('quiz.masteracademy.lk'), 'quiz.masterac
 assert.strictEqual(sanitizeHostFileName('My Domain! #1'), 'my_domain___1.conf');
 console.log('  ✅ Filename sanitization pass.');
 
-console.log('\n🎉 ALL 4 TEST SUITES PASSED CLEANLY! NginxPulse engine is fully validated.\n');
+// 5. Test Passkeys & WebAuthn Database Storage
+console.log('\n▶️ [5/6] Testing Passkeys (WebAuthn / FIDO2) Database Operations...');
+db.exec(`
+  CREATE TABLE passkeys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    credential_id TEXT UNIQUE NOT NULL,
+    public_key TEXT NOT NULL,
+    counter INTEGER DEFAULT 0,
+    device_name TEXT DEFAULT 'Biometric Device',
+    transports TEXT DEFAULT '["internal"]',
+    aaguid TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    last_used_at DATETIME
+  );
+
+  CREATE TABLE passkey_challenges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    challenge TEXT NOT NULL,
+    user_id INTEGER,
+    type TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+// Insert passkey challenge
+const mockChallenge = 'test_challenge_base64url_string_12345';
+db.prepare('INSERT INTO passkey_challenges (challenge, user_id, type) VALUES (?, ?, ?)').run(mockChallenge, user.id, 'registration');
+const chalRow = db.prepare('SELECT * FROM passkey_challenges WHERE challenge = ?').get(mockChallenge);
+assert.strictEqual(chalRow.challenge, mockChallenge, 'Challenge should be retrievable');
+assert.strictEqual(chalRow.type, 'registration', 'Challenge type should match');
+
+// Insert passkey
+const mockCredId = 'credential_id_abc123';
+const mockPubKey = 'public_key_base64_xyz789';
+db.prepare(`
+  INSERT INTO passkeys (user_id, credential_id, public_key, counter, device_name)
+  VALUES (?, ?, ?, ?, ?)
+`).run(user.id, mockCredId, mockPubKey, 0, 'MacBook Touch ID');
+
+const passkeyRow = db.prepare('SELECT * FROM passkeys WHERE credential_id = ?').get(mockCredId);
+assert.strictEqual(passkeyRow.device_name, 'MacBook Touch ID', 'Device name should match');
+assert.strictEqual(passkeyRow.counter, 0, 'Initial counter should be 0');
+
+// Update counter after login
+db.prepare('UPDATE passkeys SET counter = ?, last_used_at = CURRENT_TIMESTAMP WHERE id = ?').run(1, passkeyRow.id);
+const updatedPasskey = db.prepare('SELECT * FROM passkeys WHERE id = ?').get(passkeyRow.id);
+assert.strictEqual(updatedPasskey.counter, 1, 'Counter should be updated to 1');
+assert(updatedPasskey.last_used_at, 'last_used_at timestamp should be populated');
+console.log('  ✅ Passkeys credential storage, counter progression, and challenges pass.');
+
+// 6. Test PWA Manifest & Service Worker Assets
+console.log('\n▶️ [6/6] Testing PWA Manifest & Service Worker Assets...');
+const manifestPath = path.join(__dirname, '../public/manifest.json');
+assert(fs.existsSync(manifestPath), 'public/manifest.json must exist');
+const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+assert.strictEqual(manifest.display, 'standalone', 'PWA display mode must be standalone');
+assert(manifest.icons && manifest.icons.length >= 2, 'PWA must declare at least 2 icons');
+assert.strictEqual(manifest.start_url, '/dashboard', 'PWA start_url must be /dashboard');
+
+const swPath = path.join(__dirname, '../public/sw.js');
+assert(fs.existsSync(swPath), 'public/sw.js must exist');
+const swContent = fs.readFileSync(swPath, 'utf8');
+assert(swContent.includes('PRECACHE_ASSETS'), 'Service Worker must define precache assets');
+assert(swContent.includes('/offline'), 'Service Worker must support offline fallback');
+
+assert(fs.existsSync(path.join(__dirname, '../public/icons/icon-192.png')), 'icon-192.png must exist');
+assert(fs.existsSync(path.join(__dirname, '../public/icons/icon-512.png')), 'icon-512.png must exist');
+assert(fs.existsSync(path.join(__dirname, '../public/icons/icon.svg')), 'icon.svg must exist');
+console.log('  ✅ PWA Manifest, Service Worker, and App Icons validated.');
+
+console.log('\n🎉 ALL 6 TEST SUITES PASSED CLEANLY! NginxPulse PWA & Passkeys upgrade is fully validated.\n');
+

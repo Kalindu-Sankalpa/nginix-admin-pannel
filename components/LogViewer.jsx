@@ -6,13 +6,17 @@ import {
   RefreshCw, 
   Trash2, 
   Search, 
-  Filter, 
   AlertTriangle, 
-  CheckCircle, 
-  HelpCircle,
-  Play,
-  Pause
+  Play, 
+  Pause,
+  Terminal,
+  Activity
 } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 
 export default function LogViewer() {
   const [logType, setLogType] = useState('access');
@@ -40,7 +44,6 @@ export default function LogViewer() {
           setLogs(prev => {
             if (isPaused) return prev;
             const updated = [...prev, ...data.lines];
-            // Keep last 400 lines in memory
             return updated.slice(-400);
           });
         }
@@ -62,154 +65,129 @@ export default function LogViewer() {
     }
   }, [logs, isPaused]);
 
-  const clearLogs = () => {
-    setLogs([]);
-  };
+  const filteredLogs = logs.filter(log => {
+    const text = typeof log === 'string' ? log : JSON.stringify(log);
+    const matchesSearch = searchQuery === '' || text.toLowerCase().includes(searchQuery.toLowerCase());
 
-  // Filter logs by status code & search query
-  const filteredLogs = logs.filter(line => {
-    if (searchQuery && !line.toLowerCase().includes(searchQuery.toLowerCase())) {
-      return false;
-    }
-
-    if (filterCode === 'all') return true;
-    if (filterCode === '2xx') return /" (2\d\d) /.test(line) || / 200 /.test(line);
-    if (filterCode === '3xx') return /" (3\d\d) /.test(line);
-    if (filterCode === '4xx') return /" (4\d\d) /.test(line);
-    if (filterCode === '5xx') return /" (5\d\d) /.test(line) || /\[error\]/.test(line) || / 502 /.test(line);
-    return true;
+    if (filterCode === 'all') return matchesSearch;
+    if (filterCode === '2xx') return matchesSearch && /" 2\d\d /.test(text);
+    if (filterCode === '3xx') return matchesSearch && /" 3\d\d /.test(text);
+    if (filterCode === '4xx') return matchesSearch && /" 4\d\d /.test(text);
+    if (filterCode === '5xx') return matchesSearch && /" 5\d\d /.test(text);
+    return matchesSearch;
   });
 
-  const getLineClass = (line) => {
-    if (/ 502 | 500 | 503 | 504 |\[error\]/.test(line)) {
+  const getLogLineStyle = (line) => {
+    if (logType === 'error' || /" 5\d\d /.test(line) || /\[error\]/i.test(line)) {
       return 'text-rose-400 bg-rose-950/20';
     }
-    if (/ 404 | 403 | 400 |\[warn\]/.test(line)) {
-      return 'text-amber-300 bg-amber-950/10';
+    if (/" 4\d\d /.test(line) || /\[warn\]/i.test(line)) {
+      return 'text-amber-400 bg-amber-950/20';
     }
-    if (/ 200 | 201 | 204 /.test(line)) {
-      return 'text-emerald-300';
+    if (/" 3\d\d /.test(line)) {
+      return 'text-sky-300';
     }
-    if (/ 301 | 302 | 304 | 307 /.test(line)) {
-      return 'text-cyan-300';
+    if (/" 2\d\d /.test(line)) {
+      return 'text-emerald-400';
     }
     return 'text-slate-300';
   };
 
   return (
-    <div className="space-y-4">
-      {/* Controls Bar */}
-      <div className="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        {/* Left: Stream & Type */}
-        <div className="flex items-center space-x-3">
-          <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
-            <button
-              onClick={() => setLogType('access')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                logType === 'access' 
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' 
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Access Logs
-            </button>
-            <button
-              onClick={() => setLogType('error')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                logType === 'error' 
-                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30' 
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Error Logs
-            </button>
-          </div>
+    <Card className="border-border bg-card/90 shadow-xl overflow-hidden flex flex-col h-[75vh]">
+      {/* Log Controls Header */}
+      <div className="p-4 border-b border-border bg-card/50 flex flex-col md:flex-row md:items-center justify-between gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Tabs value={logType} onValueChange={setLogType}>
+            <TabsList className="h-8">
+              <TabsTrigger value="access" className="text-xs px-3">
+                Access Log
+              </TabsTrigger>
+              <TabsTrigger value="error" className="text-xs px-3">
+                Error Log
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-          <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 text-[11px]">
-            <span className={`h-2 w-2 rounded-full ${isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
-            <span className="text-slate-300 font-medium">{isConnected ? 'Live Stream Active' : 'Connecting...'}</span>
-          </div>
+          <Badge variant={isConnected ? "success" : "warning"} className="text-[10px] py-0.5">
+            <span className={`h-1.5 w-1.5 rounded-full mr-1.5 ${isConnected ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'}`} />
+            {isConnected ? 'Live Stream' : 'Connecting...'}
+          </Badge>
         </div>
 
-        {/* Middle: Filter badges */}
-        <div className="flex items-center space-x-1.5 text-xs">
-          {['all', '2xx', '3xx', '4xx', '5xx'].map((code) => (
-            <button
-              key={code}
-              onClick={() => setFilterCode(code)}
-              className={`px-2.5 py-1 rounded-lg font-semibold uppercase text-[10px] transition ${
-                filterCode === code
-                  ? 'bg-slate-700 text-white border border-slate-600'
-                  : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 border border-slate-800'
-              }`}
-            >
-              {code}
-            </button>
-          ))}
-        </div>
-
-        {/* Right: Search & Actions */}
-        <div className="flex items-center space-x-2">
-          <div className="relative">
-            <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3 top-2.5" />
-            <input
-              type="text"
-              placeholder="Search in logs..."
+        {/* Filter bar */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-full sm:w-48">
+            <Search className="h-3.5 w-3.5 text-muted-foreground absolute left-3 top-2.5" />
+            <Input
+              placeholder="Search IP, path..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="bg-[#090d16] border border-slate-700/80 rounded-xl pl-8 pr-3 py-1 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-44"
+              className="h-8 pl-8 text-xs"
             />
           </div>
 
-          <button
-            onClick={() => setIsPaused(!isPaused)}
-            title={isPaused ? 'Resume live autoscroll' : 'Pause live autoscroll'}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
-          >
-            {isPaused ? <Play className="h-3.5 w-3.5 text-emerald-400" /> : <Pause className="h-3.5 w-3.5 text-amber-400" />}
-          </button>
-
-          <button
-            onClick={clearLogs}
-            title="Clear display logs"
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-rose-400 border border-slate-700"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Terminal Console */}
-      <div className="rounded-2xl bg-[#060911] border border-slate-800/80 shadow-2xl p-4 font-mono text-xs overflow-hidden">
-        <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-800 text-[11px] text-slate-500">
-          <div className="flex items-center space-x-2">
-            <span className="h-2.5 w-2.5 rounded-full bg-rose-500/80 inline-block"></span>
-            <span className="h-2.5 w-2.5 rounded-full bg-amber-500/80 inline-block"></span>
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/80 inline-block"></span>
-            <span className="ml-2 text-slate-400">/var/log/nginx/{logType}.log</span>
-          </div>
-          <span>{filteredLogs.length} events logged</span>
-        </div>
-
-        <div className="h-[480px] overflow-y-auto space-y-1 pr-2">
-          {filteredLogs.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-slate-600 italic">
-              No matching log entries available
+          {logType === 'access' && (
+            <div className="flex items-center space-x-1 bg-muted/40 p-0.5 rounded-lg border border-border">
+              {['all', '2xx', '3xx', '4xx', '5xx'].map(c => (
+                <button
+                  key={c}
+                  onClick={() => setFilterCode(c)}
+                  className={`text-[10px] font-bold px-2 py-1 rounded transition-colors ${
+                    filterCode === c ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {c.toUpperCase()}
+                </button>
+              ))}
             </div>
-          ) : (
-            filteredLogs.map((line, idx) => (
-              <div 
-                key={idx} 
-                className={`py-0.5 px-2 rounded font-mono leading-relaxed break-all transition ${getLineClass(line)}`}
-              >
-                <span className="text-slate-600 select-none mr-3 text-[10px]">{idx + 1}</span>
-                <span>{line}</span>
-              </div>
-            ))
           )}
-          <div ref={consoleBottomRef} />
+
+          <div className="flex items-center space-x-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs px-2.5"
+              onClick={() => setIsPaused(!isPaused)}
+            >
+              {isPaused ? <Play className="h-3 w-3 mr-1 text-emerald-400" /> : <Pause className="h-3 w-3 mr-1 text-amber-400" />}
+              <span>{isPaused ? 'Resume' : 'Pause'}</span>
+            </Button>
+
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-muted-foreground hover:text-foreground"
+              onClick={() => setLogs([])}
+              title="Clear screen"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Terminal Output */}
+      <div className="flex-1 bg-background/95 p-4 overflow-y-auto font-mono text-[11px] leading-relaxed space-y-1 select-text">
+        {filteredLogs.length === 0 ? (
+          <div className="py-12 text-center text-muted-foreground">
+            {isConnected ? 'Waiting for incoming server requests...' : 'Connecting to Nginx log pipe...'}
+          </div>
+        ) : (
+          filteredLogs.map((line, idx) => (
+            <div key={idx} className={`p-1 rounded break-all ${getLogLineStyle(line)}`}>
+              {line}
+            </div>
+          ))
+        )}
+        <div ref={consoleBottomRef} />
+      </div>
+
+      {/* Bottom Info Status */}
+      <div className="p-2.5 border-t border-border bg-card/30 flex items-center justify-between text-[11px] text-muted-foreground shrink-0">
+        <span>Displaying {filteredLogs.length} buffered lines</span>
+        <span>/var/log/nginx/{logType}.log</span>
+      </div>
+    </Card>
   );
 }

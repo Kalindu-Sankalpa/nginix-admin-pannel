@@ -14,18 +14,21 @@ import {
   Cpu, 
   Plus, 
   RefreshCw, 
-  Terminal, 
   CheckCircle2, 
-  AlertTriangle, 
   ExternalLink, 
-  Power,
   Sparkles,
   ArrowRight,
-  Activity,
   History,
-  Download
+  Download,
+  FolderOpen,
+  ArrowRightLeft
 } from 'lucide-react';
 import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 
 export default function DashboardPage() {
   const [nginxStatus, setNginxStatus] = useState(null);
@@ -40,7 +43,6 @@ export default function DashboardPage() {
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedHostForEdit, setSelectedHostForEdit] = useState(null);
   const [prefillApp, setPrefillApp] = useState(null);
-
 
   const loadData = async () => {
     try {
@@ -90,58 +92,63 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080d1a] flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       <Navbar onRefreshData={loadData} />
 
       <div className="flex flex-1">
         <Sidebar />
 
-        <main className="flex-1 p-6 md:p-8 space-y-8 max-w-7xl">
-          {/* Welcome Banner & Quick Actions */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <main className="flex-1 p-4 md:p-8 space-y-6 md:space-y-8 max-w-7xl mx-auto w-full">
+          {/* Header & Quick Actions */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white flex items-center space-x-2">
+              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground flex items-center space-x-2">
                 <span>Nginx Control Dashboard</span>
               </h1>
-              <p className="text-xs text-slate-400 mt-1">
-                Visual VPS proxy manager & zero-downtime Nginx orchestrator
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Visual reverse proxy orchestrator & VPS application deployments
               </p>
             </div>
 
-            <div className="flex items-center space-x-3">
-              <button
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setIsImportModalOpen(true)}
-                className="flex items-center space-x-2 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+                className="text-xs h-9"
               >
-                <Download className="h-4 w-4 text-cyan-400" />
-                <span>Import Existing</span>
-              </button>
+                <Download className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                <span>Import</span>
+              </Button>
 
-              <button
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsSslModalOpen(true)}
+                className="text-xs h-9"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
+                <span>Add SSL</span>
+              </Button>
+
+              <Button
+                variant="gradient"
+                size="sm"
                 onClick={() => {
                   setSelectedHostForEdit(null);
                   setPrefillApp(null);
                   setIsHostModalOpen(true);
                 }}
-                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-cyan-950/40 active:scale-95"
+                className="text-xs font-bold h-9"
               >
-                <Plus className="h-4 w-4" />
-                <span>Create Proxy Host</span>
-              </button>
-
-              <button
-                onClick={() => setIsSslModalOpen(true)}
-                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700/80 transition"
-              >
-                <ShieldCheck className="h-4 w-4 text-cyan-400" />
-                <span>Add SSL</span>
-              </button>
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                <span>Create Host</span>
+              </Button>
             </div>
           </div>
 
-
           {/* Metric Status Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
             <StatusCard
               title="Nginx Daemon"
               value={nginxStatus?.isRunning ? 'Running' : 'Stopped'}
@@ -154,16 +161,16 @@ export default function DashboardPage() {
             <StatusCard
               title="Configured Hosts"
               value={hosts.length}
-              subtitle={`${hosts.filter(h => h.enabled).length} Active Server Blocks`}
+              subtitle={`${hosts.filter(h => h.enabled).length} Active Blocks`}
               icon={Globe}
-              color="cyan"
+              color="zinc"
               badge={`${hosts.filter(h => h.ssl_enabled).length} SSL`}
             />
 
             <StatusCard
-              title="Discovered Ports"
+              title="VPS Ports"
               value={processes?.listeningPorts?.length || 0}
-              subtitle={`${processes?.pm2Processes?.length || 0} Active PM2 Apps`}
+              subtitle={`${processes?.pm2Processes?.length || 0} PM2 Apps`}
               icon={Cpu}
               color="purple"
               badge="Auto-Detect"
@@ -181,160 +188,185 @@ export default function DashboardPage() {
 
           {/* 1-Click Recommendation Banner */}
           {processes?.recommendedApps && processes.recommendedApps.length > 0 && (
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-950/40 to-slate-900 border border-cyan-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-3">
-              <div className="flex items-center space-x-3">
-                <div className="h-9 w-9 rounded-xl bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
-                  <Sparkles className="h-5 w-5" />
+            <Card className="border-primary/30 bg-primary/5 shadow-md">
+              <CardContent className="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div className="flex items-center space-x-3">
+                  <div className="h-9 w-9 rounded-xl bg-primary/20 border border-primary/30 flex items-center justify-center text-primary shrink-0">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-foreground">
+                      {processes.recommendedApps.length} Unproxied Service(s) Detected on VPS
+                    </h4>
+                    <p className="text-[11px] text-muted-foreground">
+                      Found active app on port :{processes.recommendedApps[0].port}. Map a domain with zero downtime.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-xs font-bold text-slate-100">
-                    {processes.recommendedApps.length} Unproxied Application(s) Detected on VPS
-                  </h4>
-                  <p className="text-[11px] text-slate-400">
-                    Found active service on port :{processes.recommendedApps[0].port}. Deploy with Nginx in 1 click!
-                  </p>
-                </div>
-              </div>
 
-              <button
-                onClick={() => handle1ClickDeploy(processes.recommendedApps[0])}
-                className="flex items-center space-x-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition active:scale-95"
-              >
-                <span>Deploy :{processes.recommendedApps[0].port} Now</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
+                <Button
+                  size="sm"
+                  variant="gradient"
+                  onClick={() => handle1ClickDeploy(processes.recommendedApps[0])}
+                  className="text-xs font-bold whitespace-nowrap"
+                >
+                  <span>Deploy :{processes.recommendedApps[0].port} Now</span>
+                  <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                </Button>
+              </CardContent>
+            </Card>
           )}
 
-          {/* Main Content Grid: Hosts Table & Activity */}
+          {/* Main Grid: Hosts & Activity */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            {/* Left: Active Proxy Hosts Table */}
-            <div className="lg:col-span-2 space-y-4">
+            {/* Active Hosts List (2 cols on desktop) */}
+            <div className="lg:col-span-2 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <Globe className="h-4 w-4 text-cyan-400" />
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                  <Globe className="h-4 w-4 text-primary" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Active Hosts & Proxies ({hosts.length})
                   </h3>
                 </div>
-                <Link href="/hosts" className="text-xs text-cyan-400 hover:text-cyan-300 font-medium">
-                  View All →
+                <Link href="/hosts" className="text-xs text-primary hover:underline font-semibold">
+                  View All Hosts →
                 </Link>
               </div>
 
-              <div className="rounded-2xl bg-[#0f172a] border border-slate-800 overflow-hidden shadow-xl">
+              {/* Mobile Card View (< md) */}
+              <div className="block md:hidden space-y-2.5">
                 {hosts.length === 0 ? (
-                  <div className="p-8 text-center text-slate-500 text-xs">
-                    No proxy hosts configured yet. Click 'Create Proxy Host' to get started!
-                  </div>
+                  <Card className="p-6 text-center text-xs text-muted-foreground">
+                    No proxy hosts configured yet.
+                  </Card>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs text-slate-300">
-                      <thead className="bg-[#0c1220] text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
-                        <tr>
-                          <th className="px-4 py-3">Host Name</th>
-                          <th className="px-4 py-3">Domain</th>
-                          <th className="px-4 py-3">Target</th>
-                          <th className="px-4 py-3">SSL</th>
-                          <th className="px-4 py-3">Status</th>
-                          <th className="px-4 py-3 text-right">Toggle</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-800/60">
-                        {hosts.slice(0, 5).map((h) => (
-                          <tr key={h.id} className="hover:bg-slate-800/30 transition">
-                            <td className="px-4 py-3.5 font-bold text-slate-100 flex items-center space-x-2">
-                              <span className="truncate max-w-[140px]">{h.name}</span>
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-cyan-400">
-                              <a
-                                href={`http://${h.domain_names[0]}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="hover:underline flex items-center space-x-1"
-                              >
-                                <span className="truncate max-w-[130px]">{h.domain_names[0]}</span>
-                                <ExternalLink className="h-3 w-3 shrink-0 text-slate-500" />
-                              </a>
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-slate-400">
-                              {h.type === 'proxy' && `:${h.forward_port}`}
-                              {h.type === 'static' && 'Static Folder'}
-                              {h.type === 'redirect' && '301 Redirect'}
-                            </td>
-                            <td className="px-4 py-3.5">
-                              {h.ssl_enabled ? (
-                                <span className="inline-flex items-center space-x-1 text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                                  <ShieldCheck className="h-3 w-3" />
-                                  <span>HTTPS</span>
-                                </span>
-                              ) : (
-                                <span className="text-[10px] text-slate-500">HTTP</span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3.5">
-                              {h.enabled ? (
-                                <span className="text-[11px] font-semibold text-emerald-400 flex items-center space-x-1.5">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                                  <span>Live</span>
-                                </span>
-                              ) : (
-                                <span className="text-[11px] text-slate-500 flex items-center space-x-1.5">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-slate-600"></span>
-                                  <span>Disabled</span>
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <button
-                                onClick={() => handleToggleHost(h.id)}
-                                title={h.enabled ? 'Disable Host' : 'Enable Host'}
-                                className={`p-1.5 rounded-lg border transition ${
-                                  h.enabled
-                                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-rose-500/10 hover:text-rose-400 hover:border-rose-500/20'
-                                    : 'bg-slate-800 text-slate-500 border-slate-700 hover:text-emerald-400'
-                                }`}
-                              >
-                                <Power className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right: Recent Audit Log & Activity */}
-            <div className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <History className="h-4 w-4 text-amber-400" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">Recent Server Actions</h3>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 space-y-3">
-                {auditLogs.length === 0 ? (
-                  <p className="text-xs text-slate-500 italic">No recent activity logs.</p>
-                ) : (
-                  auditLogs.slice(0, 6).map((log) => (
-                    <div key={log.id} className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800/80 space-y-1 text-xs">
+                  hosts.slice(0, 5).map(h => (
+                    <Card key={h.id} className="p-3.5 border-border bg-card/90 space-y-2.5 shadow-sm">
                       <div className="flex items-center justify-between">
-                        <span className="font-semibold text-slate-200 capitalize">{log.action.replace(/_/g, ' ')}</span>
-                        <span className="text-[10px] text-slate-500">{new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <div className="flex items-center space-x-2">
+                          <span className="font-bold text-xs text-foreground">{h.name}</span>
+                          <Badge variant={h.type === 'static' ? 'secondary' : 'default'} className="text-[9px] py-0">
+                            {h.type}
+                          </Badge>
+                        </div>
+                        <Switch
+                          checked={h.enabled}
+                          onCheckedChange={() => handleToggleHost(h.id)}
+                        />
                       </div>
-                      <p className="text-[11px] text-slate-400 leading-snug">{log.details}</p>
-                    </div>
+
+                      <div className="text-[11px] font-mono text-primary truncate">
+                        {Array.isArray(h.domain_names) ? h.domain_names[0] : (typeof h.domain_names === 'string' ? JSON.parse(h.domain_names || '["localhost"]')[0] : 'localhost')}
+                      </div>
+
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/60">
+                        <span>Target: {h.type === 'proxy' ? `${h.forward_host}:${h.forward_port}` : h.type === 'static' ? 'Static Files' : 'Redirect'}</span>
+                        <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[9px] py-0">
+                          {h.ssl_enabled ? 'SSL' : 'No SSL'}
+                        </Badge>
+                      </div>
+                    </Card>
                   ))
                 )}
               </div>
+
+              {/* Desktop Table View (>= md) */}
+              <Card className="hidden md:block border-border bg-card/90 shadow-xl overflow-hidden">
+                {hosts.length === 0 ? (
+                  <p className="p-8 text-center text-xs text-muted-foreground">
+                    No proxy hosts configured yet. Click 'Create Host' to get started!
+                  </p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Host Name</TableHead>
+                        <TableHead>Domain</TableHead>
+                        <TableHead>Target</TableHead>
+                        <TableHead>SSL</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right">Active</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {hosts.slice(0, 5).map(h => {
+                        const domain = Array.isArray(h.domain_names) ? h.domain_names[0] : (typeof h.domain_names === 'string' ? JSON.parse(h.domain_names || '["localhost"]')[0] : 'localhost');
+                        return (
+                          <TableRow key={h.id}>
+                            <TableCell className="font-bold text-foreground">{h.name}</TableCell>
+                            <TableCell className="font-mono text-primary text-xs">
+                              <a
+                                href={`${h.ssl_enabled ? 'https' : 'http'}://${domain}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center space-x-1 hover:underline"
+                              >
+                                <span>{domain}</span>
+                                <ExternalLink className="h-3 w-3 ml-0.5 opacity-70" />
+                              </a>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground font-mono">
+                              {h.type === 'proxy' ? `${h.forward_scheme}://${h.forward_host}:${h.forward_port}` : h.type === 'static' ? 'Static Files' : 'Redirect'}
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[10px]">
+                                {h.ssl_enabled ? 'HTTPS' : 'HTTP Only'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={h.enabled ? 'default' : 'secondary'} className="text-[10px]">
+                                {h.enabled ? 'Enabled' : 'Disabled'}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Switch
+                                checked={h.enabled}
+                                onCheckedChange={() => handleToggleHost(h.id)}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </Card>
+            </div>
+
+            {/* Right: Recent Activity Log */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <History className="h-4 w-4 text-primary" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Recent Activity
+                  </h3>
+                </div>
+              </div>
+
+              <Card className="border-border bg-card/90 shadow-xl p-4">
+                {auditLogs.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-4 text-center">No recent audit logs.</p>
+                ) : (
+                  <div className="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                    {auditLogs.slice(0, 7).map((log, idx) => (
+                      <div key={idx} className="p-2.5 rounded-xl bg-muted/20 border border-border/80 text-xs space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-foreground text-[11px] capitalize">{log.action.replace('_', ' ')}</span>
+                          <span className="text-[10px] text-muted-foreground">{new Date(log.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground leading-snug">{log.details || log.user_email}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
             </div>
           </div>
         </main>
       </div>
 
-      {/* Modals */}
+      {/* Re-engineered Modals */}
       <HostModal
         isOpen={isHostModalOpen}
         onClose={() => {
@@ -361,4 +393,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

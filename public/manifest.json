@@ -1,0 +1,66 @@
+{
+  "name": "NginxPulse — VPS & Reverse Proxy Admin",
+  "short_name": "NginxPulse",
+  "description": "Zero-Downtime Nginx Admin Control Panel for VPS and application deployments",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "orientation": "any",
+  "categories": ["utilities", "productivity", "developer tools"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "url": "/dashboard",
+      "description": "System status and proxy metrics"
+    },
+    {
+      "name": "Proxy Hosts",
+      "url": "/hosts",
+      "description": "Manage reverse proxy hosts"
+    },
+    {
+      "name": "VPS Ports",
+      "url": "/processes",
+      "description": "Scan active backend VPS ports"
+    },
+    {
+      "name": "SSL Certificates",
+      "url": "/ssl",
+      "description": "Manage Let's Encrypt certificates"
+    }
+  ]
+}

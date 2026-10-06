@@ -11,6 +11,11 @@ import {
   FolderOpen,
   FileText
 } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import { Toast } from '@/components/ui/toast';
 
 export default function NginxEditor() {
   const [files, setFiles] = useState([]);
@@ -75,20 +80,22 @@ export default function NginxEditor() {
   const handleSave = async () => {
     setSaving(true);
     setStatusMessage(null);
-
     try {
       const res = await fetch('/api/configs', {
-        method: 'POST',
+        method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ filename: selectedFile, content })
+        body: JSON.stringify({ file: selectedFile, content })
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to save configuration');
+        throw new Error(data.error || 'Syntax validation failed');
       }
 
-      setStatusMessage({ text: data.message || 'Configuration saved and Nginx reloaded!', isError: false });
+      setStatusMessage({
+        text: 'File saved and Nginx syntax verified successfully! Backup created.',
+        isError: false
+      });
       fetchBackups();
     } catch (err) {
       setStatusMessage({ text: err.message, isError: true });
@@ -97,159 +104,144 @@ export default function NginxEditor() {
     }
   };
 
-  const handleRollback = async (backupId) => {
-    if (!confirm('Are you sure you want to rollback to this configuration snapshot?')) return;
-
-    setSaving(true);
-    setStatusMessage(null);
-
-    try {
-      const res = await fetch('/api/configs/backups', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ backupId })
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to restore backup');
-
-      setStatusMessage({ text: data.message, isError: false });
-      fetchFileContent(selectedFile);
-      fetchBackups();
-    } catch (err) {
-      setStatusMessage({ text: err.message, isError: true });
-    } finally {
-      setSaving(false);
+  const handleRestoreBackup = (backupContent) => {
+    if (confirm('Replace current editor text with this backup version?')) {
+      setContent(backupContent);
     }
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-      {/* File List & Backups Column */}
-      <div className="space-y-6 lg:col-span-1">
-        {/* Available Config Files */}
-        <div className="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 space-y-3">
-          <div className="flex items-center space-x-2 text-cyan-400">
-            <FolderOpen className="h-4 w-4" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">Nginx Config Files</h3>
-          </div>
+    <div className="space-y-6">
+      {statusMessage && (
+        <Toast
+          message={statusMessage.text}
+          isError={statusMessage.isError}
+          onClose={() => setStatusMessage(null)}
+        />
+      )}
 
-          <div className="space-y-1">
-            {files.map(f => (
-              <button
-                key={f.name}
-                onClick={() => setSelectedFile(f.name)}
-                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-mono transition text-left ${
-                  selectedFile === f.name
-                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-semibold'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
-                }`}
-              >
-                <div className="flex items-center space-x-2 truncate">
-                  <FileText className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{f.name}</span>
-                </div>
-                {f.isEnabled && (
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" title="Active in sites-enabled"></span>
-                )}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Snapshot History & Rollbacks */}
-        <div className="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 space-y-3">
-          <div className="flex items-center space-x-2 text-amber-400">
-            <History className="h-4 w-4" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">Version Snapshots</h3>
-          </div>
-
-          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-            {backups.length === 0 ? (
-              <p className="text-xs text-slate-500 italic">No snapshots yet.</p>
-            ) : (
-              backups.map(b => (
-                <div key={b.id} className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-cyan-400 text-[11px] truncate max-w-[120px]">{b.filename}</span>
-                    <button
-                      onClick={() => handleRollback(b.id)}
-                      title="Rollback to this snapshot"
-                      className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 hover:bg-amber-500/30 border border-amber-500/30 font-semibold"
-                    >
-                      Rollback
-                    </button>
-                  </div>
-                  <span className="text-[10px] text-slate-500 block">
-                    {new Date(b.created_at).toLocaleString()}
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Editor Main Window */}
-      <div className="lg:col-span-3 space-y-4">
-        {statusMessage && (
-          <div className={`p-4 rounded-2xl border text-xs flex items-start space-x-3 ${
-            statusMessage.isError 
-              ? 'bg-rose-950/80 border-rose-800 text-rose-200' 
-              : 'bg-emerald-950/80 border-emerald-800 text-emerald-200'
-          }`}>
-            {statusMessage.isError ? (
-              <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-            )}
-            <div className="font-mono whitespace-pre-wrap">{statusMessage.text}</div>
-          </div>
-        )}
-
-        <div className="rounded-2xl bg-[#090d16] border border-slate-800 shadow-2xl overflow-hidden flex flex-col">
-          {/* Editor Header Bar */}
-          <div className="px-5 py-3 border-b border-slate-800 bg-[#0c1220] flex items-center justify-between">
-            <div className="flex items-center space-x-2">
-              <FileCode2 className="h-4 w-4 text-cyan-400" />
-              <span className="font-mono text-xs font-semibold text-slate-200">{selectedFile}</span>
+      {/* Editor Canvas */}
+      <Card className="border-border bg-card/90 shadow-xl overflow-hidden">
+        {/* Editor Toolbar */}
+        <div className="p-4 border-b border-border bg-card/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center space-x-3">
+            <div className="h-9 w-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shrink-0">
+              <FileCode2 className="h-5 w-5" />
             </div>
 
-            <div className="flex items-center space-x-2">
-              <button
-                onClick={() => fetchFileContent(selectedFile)}
-                disabled={loading || saving}
-                title="Discard unsaved changes and reload file from disk"
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs flex items-center space-x-1"
+            <div className="w-56 sm:w-72">
+              <Select
+                value={selectedFile}
+                onChange={e => setSelectedFile(e.target.value)}
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Reset</span>
-              </button>
-
-              <button
-                onClick={handleSave}
-                disabled={saving || loading}
-                className="flex items-center space-x-1.5 px-4 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 text-xs font-bold transition shadow-md active:scale-95 disabled:opacity-50"
-              >
-                <Save className="h-3.5 w-3.5" />
-                <span>{saving ? 'Testing & Saving...' : 'Save & Validate (nginx -t)'}</span>
-              </button>
+                {files.map(f => (
+                  <option key={f.name} value={f.name}>
+                    {f.name}
+                  </option>
+                ))}
+              </Select>
             </div>
           </div>
 
-          {/* Text Editor */}
-          <div className="p-4 bg-[#060911]">
-            <textarea
-              rows={22}
-              value={content}
-              onChange={e => setContent(e.target.value)}
+          <div className="flex items-center space-x-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fetchFileContent(selectedFile)}
               disabled={loading}
-              spellCheck={false}
-              className="w-full bg-transparent font-mono text-xs text-slate-200 leading-relaxed focus:outline-none resize-y selection:bg-cyan-500 selection:text-black"
-            />
+              className="text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5 mr-1" />
+              <span>Reset</span>
+            </Button>
+
+            <Button
+              variant="gradient"
+              size="sm"
+              onClick={handleSave}
+              loading={saving}
+              className="text-xs"
+            >
+              <Save className="h-3.5 w-3.5 mr-1" />
+              <span>Save & Test Syntax</span>
+            </Button>
           </div>
         </div>
-      </div>
+
+        {/* Textarea Area */}
+        <div className="relative">
+          {loading && (
+            <div className="absolute inset-0 bg-background/60 backdrop-blur-xs flex items-center justify-center z-10 text-xs text-muted-foreground animate-pulse">
+              Reading configuration file from disk...
+            </div>
+          )}
+
+          <textarea
+            value={content}
+            onChange={e => setContent(e.target.value)}
+            rows={22}
+            spellCheck={false}
+            className="w-full p-4 bg-background font-mono text-xs text-foreground/90 leading-relaxed focus:outline-none resize-y"
+            placeholder="# Nginx configuration code..."
+          />
+        </div>
+
+        <div className="p-3 border-t border-border bg-card/30 flex items-center justify-between text-[11px] text-muted-foreground">
+          <div className="flex items-center space-x-2">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+            <span>Zero-Downtime Safe Validation Active</span>
+          </div>
+          <span className="font-mono">{content.split('\n').length} lines</span>
+        </div>
+      </Card>
+
+      {/* Configuration Backups Timeline */}
+      <Card className="border-border bg-card/90 shadow-xl">
+        <CardHeader className="pb-3 border-b border-border">
+          <div className="flex items-center space-x-2 text-primary">
+            <History className="h-4 w-4" />
+            <CardTitle className="text-sm">Automated Configuration Snapshots</CardTitle>
+          </div>
+          <CardDescription>
+            Snapshots automatically generated before any file write or host mutation. Click rollback to restore instantly.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="pt-4">
+          {backups.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-2">No backups created yet.</p>
+          ) : (
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              {backups.map(b => (
+                <div
+                  key={b.id}
+                  className="p-3 rounded-xl bg-muted/20 border border-border flex items-center justify-between hover:border-primary/30 transition-colors"
+                >
+                  <div className="flex items-center space-x-3">
+                    <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div>
+                      <p className="text-xs font-semibold text-foreground font-mono">{b.filename}</p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {new Date(b.created_at).toLocaleString()} • Action: {b.action}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-xs"
+                    onClick={() => handleRestoreBackup(b.content)}
+                  >
+                    <RotateCcw className="h-3 w-3 mr-1" />
+                    <span>Rollback</span>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

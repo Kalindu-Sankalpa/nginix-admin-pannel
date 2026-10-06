@@ -12,15 +12,17 @@ import {
   ExternalLink, 
   Edit3, 
   Trash2, 
-  Power, 
   ShieldCheck, 
-  Zap, 
-  CheckCircle2, 
-  AlertCircle,
-  Layers,
-  ArrowRightLeft,
-  Download
+  Download,
+  FolderOpen,
+  ArrowRightLeft
 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/table';
 
 export default function HostsPage() {
   const [hosts, setHosts] = useState([]);
@@ -30,7 +32,6 @@ export default function HostsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [selectedHost, setSelectedHost] = useState(null);
-
 
   const fetchHosts = async () => {
     try {
@@ -71,269 +72,274 @@ export default function HostsPage() {
   };
 
   const filteredHosts = hosts.filter(h => {
-    const matchesSearch = h.name.toLowerCase().includes(search.toLowerCase()) || 
-      (Array.isArray(h.domain_names) && h.domain_names.some(d => d.toLowerCase().includes(search.toLowerCase())));
+    const domains = Array.isArray(h.domain_names) 
+      ? h.domain_names 
+      : (typeof h.domain_names === 'string' ? JSON.parse(h.domain_names || '[]') : []);
+
+    const matchesSearch = 
+      h.name.toLowerCase().includes(search.toLowerCase()) || 
+      domains.some(d => d.toLowerCase().includes(search.toLowerCase()));
+
     const matchesType = typeFilter === 'all' || h.type === typeFilter;
     return matchesSearch && matchesType;
   });
 
   return (
-    <div className="min-h-screen bg-[#080d1a] flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       <Navbar onRefreshData={fetchHosts} />
 
       <div className="flex flex-1">
         <Sidebar />
 
-        <main className="flex-1 p-6 md:p-8 space-y-6 max-w-7xl">
+        <main className="flex-1 p-4 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
           {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white flex items-center space-x-2">
-                <Globe className="h-6 w-6 text-cyan-400" />
-                <span>Nginx Virtual Hosts & Reverse Proxies</span>
+              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground flex items-center space-x-2">
+                <Globe className="h-6 w-6 text-primary" />
+                <span>Nginx Virtual Hosts & Proxies</span>
               </h1>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Manage server blocks, domain routing, WebSockets, and SSL certificates
               </p>
             </div>
 
-            <div className="flex items-center space-x-3">
-              <button
+            <div className="flex items-center space-x-2">
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setIsImportModalOpen(true)}
-                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+                className="text-xs h-9"
               >
-                <Download className="h-4 w-4 text-cyan-400" />
-                <span>Import Existing Config</span>
-              </button>
+                <Download className="h-3.5 w-3.5 mr-1.5" />
+                <span>Import Conf</span>
+              </Button>
 
-              <button
+              <Button
+                variant="gradient"
+                size="sm"
                 onClick={() => {
                   setSelectedHost(null);
                   setIsModalOpen(true);
                 }}
-                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-400 hover:to-teal-400 text-slate-950 text-xs font-bold transition shadow-lg shadow-cyan-950/40 active:scale-95"
+                className="text-xs font-bold h-9"
               >
-                <Plus className="h-4 w-4" />
-                <span>Create Proxy Host</span>
-              </button>
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                <span>Create Host</span>
+              </Button>
             </div>
           </div>
 
-
-          {/* Filters Bar */}
-          <div className="p-4 rounded-2xl bg-[#0f172a] border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            {/* Search */}
-            <div className="relative flex-1 min-w-[240px]">
-              <Search className="h-3.5 w-3.5 text-slate-500 absolute left-3.5 top-3" />
-              <input
-                type="text"
+          {/* Search & Filter Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="h-4 w-4 text-muted-foreground absolute left-3.5 top-3" />
+              <Input
                 placeholder="Search by host name or domain..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                className="w-full bg-[#090d16] border border-slate-700/80 rounded-xl pl-9 pr-4 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500"
+                className="pl-10 text-xs h-10"
               />
             </div>
 
-            {/* Type Filters */}
-            <div className="flex items-center space-x-2">
+            <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 sm:pb-0">
               {[
-                { id: 'all', label: 'All Types' },
+                { id: 'all', label: 'All' },
                 { id: 'proxy', label: 'Reverse Proxy' },
-                { id: 'static', label: 'Static Site' },
-                { id: 'redirect', label: 'Redirect' },
-              ].map(t => (
+                { id: 'static', label: 'Static SPA' },
+                { id: 'redirect', label: 'Redirect' }
+              ].map(tab => (
                 <button
-                  key={t.id}
-                  onClick={() => setTypeFilter(t.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                    typeFilter === t.id
-                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/30'
-                      : 'bg-slate-900/60 text-slate-400 hover:text-slate-200 border border-slate-800'
+                  key={tab.id}
+                  onClick={() => setTypeFilter(tab.id)}
+                  className={`text-xs font-semibold px-3 py-1.5 rounded-xl border transition-colors whitespace-nowrap ${
+                    typeFilter === tab.id
+                      ? 'bg-primary/15 text-primary border-primary/30 font-bold'
+                      : 'bg-muted/30 text-muted-foreground border-border hover:text-foreground'
                   }`}
                 >
-                  {t.label}
+                  {tab.label}
                 </button>
               ))}
             </div>
           </div>
 
-          {/* Hosts Table */}
-          <div className="rounded-2xl bg-[#0f172a] border border-slate-800 overflow-hidden shadow-xl">
+          {/* Mobile Card View (< md) */}
+          <div className="block md:hidden space-y-3">
             {loading ? (
-              <div className="p-12 text-center text-slate-500 text-xs">Loading virtual hosts...</div>
+              <p className="text-center py-12 text-xs text-muted-foreground animate-pulse">Loading hosts...</p>
             ) : filteredHosts.length === 0 ? (
-              <div className="p-12 text-center text-slate-500 text-xs space-y-2">
-                <Globe className="h-8 w-8 mx-auto text-slate-600" />
-                <p>No hosts matching your search.</p>
-              </div>
+              <Card className="p-8 text-center text-xs text-muted-foreground">
+                No virtual hosts match your search criteria.
+              </Card>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-slate-300">
-                  <thead className="bg-[#0c1220] text-slate-400 uppercase text-[10px] font-semibold border-b border-slate-800">
-                    <tr>
-                      <th className="px-5 py-3.5">Host Name</th>
-                      <th className="px-5 py-3.5">Domain Names</th>
-                      <th className="px-5 py-3.5">Type & Target</th>
-                      <th className="px-5 py-3.5">SSL / Security</th>
-                      <th className="px-5 py-3.5">Features</th>
-                      <th className="px-5 py-3.5">Status</th>
-                      <th className="px-5 py-3.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-800/60">
-                    {filteredHosts.map(h => (
-                      <tr key={h.id} className="hover:bg-slate-800/30 transition">
-                        {/* Name */}
-                        <td className="px-5 py-4 font-bold text-slate-100">
-                          <div>
-                            <span>{h.name}</span>
-                            <span className="block text-[10px] text-slate-500 font-normal">
-                              Max Body: {h.client_max_body_size}
-                            </span>
-                          </div>
-                        </td>
+              filteredHosts.map(h => {
+                const domains = Array.isArray(h.domain_names) 
+                  ? h.domain_names 
+                  : (typeof h.domain_names === 'string' ? JSON.parse(h.domain_names || '[]') : []);
+                const primaryDomain = domains[0] || 'localhost';
 
-                        {/* Domains */}
-                        <td className="px-5 py-4">
-                          <div className="space-y-1">
-                            {h.domain_names.map((d, i) => (
-                              <a
-                                key={i}
-                                href={`http://${d}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="font-mono text-cyan-400 hover:underline flex items-center space-x-1"
-                              >
-                                <span>{d}</span>
-                                <ExternalLink className="h-3 w-3 text-slate-500" />
-                              </a>
-                            ))}
-                          </div>
-                        </td>
+                return (
+                  <Card key={h.id} className="p-4 border-border bg-card/90 space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <span className="font-bold text-sm text-foreground">{h.name}</span>
+                        <Badge variant={h.type === 'static' ? 'secondary' : 'default'} className="text-[10px] py-0">
+                          {h.type}
+                        </Badge>
+                      </div>
+                      <Switch
+                        checked={h.enabled}
+                        onCheckedChange={() => handleToggle(h.id)}
+                      />
+                    </div>
 
-                        {/* Type & Target */}
-                        <td className="px-5 py-4">
-                          {h.type === 'proxy' && (
-                            <div>
-                              <span className="text-emerald-400 font-semibold">Reverse Proxy</span>
-                              <span className="block font-mono text-slate-400 text-[11px]">
-                                {h.forward_scheme}://{h.forward_host}:{h.forward_port}
-                              </span>
-                            </div>
+                    <div className="space-y-1">
+                      <a
+                        href={`${h.ssl_enabled ? 'https' : 'http'}://${primaryDomain}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs font-mono text-primary flex items-center space-x-1 hover:underline"
+                      >
+                        <span className="truncate">{primaryDomain}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                      {domains.length > 1 && (
+                        <p className="text-[10px] text-muted-foreground">+{domains.length - 1} additional aliases</p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/60">
+                      <span>{h.type === 'proxy' ? `Forward: ${h.forward_host}:${h.forward_port}` : h.type === 'static' ? 'Static Files' : 'Redirect'}</span>
+                      <div className="flex items-center space-x-2">
+                        <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[9px] py-0">
+                          {h.ssl_enabled ? 'SSL' : 'HTTP'}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setSelectedHost(h);
+                            setIsModalOpen(true);
+                          }}
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() => handleDelete(h.id, h.name)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table View (>= md) */}
+          <Card className="hidden md:block border-border bg-card/90 shadow-xl overflow-hidden">
+            {loading ? (
+              <p className="p-8 text-center text-xs text-muted-foreground animate-pulse">Loading hosts...</p>
+            ) : filteredHosts.length === 0 ? (
+              <p className="p-8 text-center text-xs text-muted-foreground">
+                No virtual hosts match your search criteria.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Host Name</TableHead>
+                    <TableHead>Domains</TableHead>
+                    <TableHead>Type & Destination</TableHead>
+                    <TableHead>SSL Status</TableHead>
+                    <TableHead>Enabled</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredHosts.map(h => {
+                    const domains = Array.isArray(h.domain_names) 
+                      ? h.domain_names 
+                      : (typeof h.domain_names === 'string' ? JSON.parse(h.domain_names || '[]') : []);
+                    const primaryDomain = domains[0] || 'localhost';
+
+                    return (
+                      <TableRow key={h.id}>
+                        <TableCell className="font-bold text-foreground">
+                          {h.name}
+                        </TableCell>
+
+                        <TableCell>
+                          <a
+                            href={`${h.ssl_enabled ? 'https' : 'http'}://${primaryDomain}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-xs font-mono text-primary inline-flex items-center space-x-1 hover:underline"
+                          >
+                            <span>{primaryDomain}</span>
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </a>
+                          {domains.length > 1 && (
+                            <p className="text-[10px] text-muted-foreground">+{domains.length - 1} aliases</p>
                           )}
-                          {h.type === 'static' && (
-                            <div>
-                              <span className="text-amber-400 font-semibold">Static Web</span>
-                              <span className="block font-mono text-slate-400 text-[11px] truncate max-w-[140px]">
-                                {h.static_path}
-                              </span>
-                            </div>
-                          )}
-                          {h.type === 'redirect' && (
-                            <div>
-                              <span className="text-purple-400 font-semibold">Redirect ({h.redirect_code})</span>
-                              <span className="block font-mono text-slate-400 text-[11px] truncate max-w-[140px]">
-                                {h.redirect_url}
-                              </span>
-                            </div>
-                          )}
-                        </td>
+                        </TableCell>
 
-                        {/* SSL */}
-                        <td className="px-5 py-4">
-                          {h.ssl_enabled ? (
-                            <div className="space-y-0.5">
-                              <span className="inline-flex items-center space-x-1 text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                                <ShieldCheck className="h-3 w-3" />
-                                <span>HTTPS Active</span>
-                              </span>
-                              {h.ssl_forced && (
-                                <span className="block text-[9px] text-slate-400">Force SSL ON</span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[10px] text-slate-500">HTTP Only</span>
-                          )}
-                        </td>
+                        <TableCell className="text-xs font-mono text-muted-foreground">
+                          <span className="font-semibold text-foreground uppercase text-[10px] mr-1">[{h.type}]</span>
+                          {h.type === 'proxy' ? `${h.forward_scheme}://${h.forward_host}:${h.forward_port}` : h.type === 'static' ? h.static_path : h.redirect_url}
+                        </TableCell>
 
-                        {/* Features */}
-                        <td className="px-5 py-4">
-                          <div className="flex flex-wrap gap-1">
-                            {h.websocket_support && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                                WS
-                              </span>
-                            )}
-                            {h.basic_auth_enabled && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/10 text-purple-300 border border-purple-500/20">
-                                Auth
-                              </span>
-                            )}
-                            {h.rate_limit_enabled && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-300 border border-rose-500/20">
-                                Rate
-                              </span>
-                            )}
-                          </div>
-                        </td>
+                        <TableCell>
+                          <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[10px]">
+                            {h.ssl_enabled ? (h.ssl_forced ? 'Force HTTPS' : 'SSL Active') : 'No SSL'}
+                          </Badge>
+                        </TableCell>
 
-                        {/* Status */}
-                        <td className="px-5 py-4">
-                          {h.enabled ? (
-                            <span className="text-[11px] font-semibold text-emerald-400 flex items-center space-x-1.5">
-                              <span className="h-2 w-2 rounded-full bg-emerald-400"></span>
-                              <span>Enabled</span>
-                            </span>
-                          ) : (
-                            <span className="text-[11px] text-slate-500 flex items-center space-x-1.5">
-                              <span className="h-2 w-2 rounded-full bg-slate-600"></span>
-                              <span>Disabled</span>
-                            </span>
-                          )}
-                        </td>
+                        <TableCell>
+                          <Switch
+                            checked={h.enabled}
+                            onCheckedChange={() => handleToggle(h.id)}
+                          />
+                        </TableCell>
 
-                        {/* Actions */}
-                        <td className="px-5 py-4 text-right">
-                          <div className="flex items-center justify-end space-x-2">
-                            <button
-                              onClick={() => handleToggle(h.id)}
-                              title={h.enabled ? 'Disable Host' : 'Enable Host'}
-                              className={`p-1.5 rounded-lg border transition ${
-                                h.enabled
-                                  ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20 hover:bg-rose-500/10 hover:text-rose-400 hover:border-rose-500/20'
-                                  : 'bg-slate-800 text-slate-500 border-slate-700 hover:text-emerald-400'
-                              }`}
-                            >
-                              <Power className="h-3.5 w-3.5" />
-                            </button>
-
-                            <button
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end space-x-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
                               onClick={() => {
                                 setSelectedHost(h);
                                 setIsModalOpen(true);
                               }}
-                              title="Edit Host Configuration"
-                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+                              title="Edit Host"
                             >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </button>
-
-                            <button
+                              <Edit3 className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                               onClick={() => handleDelete(h.id, h.name)}
                               title="Delete Host"
-                              className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-400 border border-slate-700 hover:border-rose-800 transition"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
                           </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
             )}
-          </div>
+          </Card>
         </main>
       </div>
 
@@ -355,4 +361,3 @@ export default function HostsPage() {
     </div>
   );
 }
-

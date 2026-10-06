@@ -5,7 +5,8 @@ import Navbar from '@/components/Navbar';
 import Sidebar from '@/components/Sidebar';
 import ProcessList from '@/components/ProcessList';
 import HostModal from '@/components/HostModal';
-import { Cpu, RefreshCw, Layers } from 'lucide-react';
+import { Cpu, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export default function ProcessesPage() {
   const [processes, setProcesses] = useState(null);
@@ -18,7 +19,8 @@ export default function ProcessesPage() {
     try {
       const res = await fetch('/api/processes');
       if (res.ok) {
-        setProcesses(await res.json());
+        const data = await res.json();
+        setProcesses(data);
       }
     } catch (e) {
       console.error(e);
@@ -37,39 +39,39 @@ export default function ProcessesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#080d1a] flex flex-col">
+    <div className="min-h-screen bg-background flex flex-col">
       <Navbar onRefreshData={fetchProcesses} />
 
       <div className="flex flex-1">
         <Sidebar />
 
-        <main className="flex-1 p-6 md:p-8 space-y-6 max-w-7xl">
+        <main className="flex-1 p-4 md:p-8 space-y-6 max-w-7xl mx-auto w-full">
+          {/* Header */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white flex items-center space-x-2">
-                <Cpu className="h-6 w-6 text-cyan-400" />
-                <span>VPS Applications & Port Detective</span>
+              <h1 className="text-xl md:text-2xl font-bold tracking-tight text-foreground flex items-center space-x-2">
+                <Cpu className="h-6 w-6 text-primary" />
+                <span>VPS Applications & Port Scanner</span>
               </h1>
-              <p className="text-xs text-slate-400 mt-1">
-                Auto-discover running PM2 microservices and open network ports for instant 1-click deployment
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Scan active TCP listeners, PM2 daemon processes, and map proxy domains with 1 click
               </p>
             </div>
 
-            <button
+            <Button
+              variant="outline"
+              size="sm"
               onClick={fetchProcesses}
               disabled={loading}
-              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition"
+              loading={loading}
+              className="text-xs h-9"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
-              <span>Rescan VPS Services</span>
-            </button>
+              <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+              <span>Rescan VPS Ports</span>
+            </Button>
           </div>
 
-          {loading && !processes ? (
-            <div className="p-12 text-center text-slate-500 text-xs">Scanning active VPS daemons & ports...</div>
-          ) : (
-            <ProcessList processes={processes} onDeployApp={handleDeployApp} />
-          )}
+          <ProcessList processes={processes} onDeployApp={handleDeployApp} />
         </main>
       </div>
 
