@@ -146,31 +146,50 @@ export default function ImportHostModal({ isOpen, onClose, onImportSuccess }) {
                 </div>
               ) : (
                 <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                  {availableFiles.map((f, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl bg-muted/30 border border-border flex items-center justify-between hover:border-primary/40 transition-colors"
-                    >
-                      <div className="flex items-center space-x-2.5">
-                        <FileCode2 className="h-4 w-4 text-primary shrink-0" />
-                        <div>
-                          <p className="text-xs font-semibold text-foreground">{f.name}</p>
-                          <p className="text-[10px] text-muted-foreground">{f.domains ? f.domains.join(', ') : 'Custom config'}</p>
-                        </div>
-                      </div>
+                  {availableFiles.map((f, idx) => {
+                    const fileName = f.filename || f.name;
+                    const displayName = f.parsed?.name || fileName;
+                    const domainList = f.parsed?.domain_names || f.domains || [];
+                    const isImported = Boolean(f.isAlreadyImported);
 
-                      <Button
-                        variant="default"
-                        size="sm"
-                        disabled={importing}
-                        onClick={() => handleImportFile(f.name)}
-                        className="text-xs h-8"
+                    return (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-muted/30 border border-border flex items-center justify-between hover:border-primary/40 transition-colors gap-3"
                       >
-                        <span>Import</span>
-                        <ArrowRight className="h-3 w-3 ml-1" />
-                      </Button>
-                    </div>
-                  ))}
+                        <div className="flex items-center space-x-2.5 min-w-0">
+                          <FileCode2 className="h-4 w-4 text-primary shrink-0" />
+                          <div className="min-w-0">
+                            <div className="flex items-center space-x-2">
+                              <p className="text-xs font-semibold text-foreground truncate">{displayName}</p>
+                              {isImported && (
+                                <Badge variant="secondary" className="text-[9px] py-0 px-1 shrink-0">
+                                  In GUI
+                                </Badge>
+                              )}
+                              {f.isEnabled && (
+                                <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" title="Enabled on Nginx" />
+                              )}
+                            </div>
+                            <p className="text-[10px] text-muted-foreground truncate">
+                              {domainList.length > 0 ? domainList.join(', ') : fileName}
+                            </p>
+                          </div>
+                        </div>
+
+                        <Button
+                          variant={isImported ? "outline" : "default"}
+                          size="sm"
+                          disabled={importing}
+                          onClick={() => handleImportFile(fileName)}
+                          className="text-xs h-8 shrink-0"
+                        >
+                          <span>{isImported ? 'Re-sync' : 'Import'}</span>
+                          <ArrowRight className="h-3 w-3 ml-1" />
+                        </Button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

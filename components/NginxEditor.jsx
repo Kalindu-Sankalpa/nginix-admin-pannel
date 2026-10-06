@@ -84,7 +84,7 @@ export default function NginxEditor() {
       const res = await fetch('/api/configs', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ file: selectedFile, content })
+        body: JSON.stringify({ file: selectedFile, filename: selectedFile, content })
       });
 
       const data = await res.json();

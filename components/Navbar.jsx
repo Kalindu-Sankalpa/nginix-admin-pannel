@@ -168,27 +168,27 @@ export default function Navbar({ onRefreshData }) {
     <>
       <header className="h-16 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-40 px-3 sm:px-4 md:px-6 flex items-center justify-between">
         {/* Left: Hamburger (mobile) & Brand */}
-        <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+        <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0">
           <Button
             variant="ghost"
             size="icon"
-            className="md:hidden text-muted-foreground hover:text-foreground shrink-0 h-9 w-9"
+            className="md:hidden text-muted-foreground hover:text-foreground shrink-0 h-8 w-8 sm:h-9 sm:w-9"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="Open navigation menu"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
           </Button>
 
-          <Link href="/dashboard" className="flex items-center space-x-2.5 shrink-0">
-            <div className="h-9 w-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm shrink-0">
-              <Server className="h-4.5 w-4.5" />
+          <Link href="/dashboard" className="flex items-center space-x-2 sm:space-x-2.5 min-w-0">
+            <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm shrink-0">
+              <Server className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
             </div>
-            <div>
-              <div className="flex items-center space-x-1.5">
-                <span className="font-bold text-base sm:text-lg tracking-tight text-foreground">
+            <div className="min-w-0">
+              <div className="flex items-center space-x-1.5 min-w-0">
+                <span className="font-bold text-sm sm:text-lg tracking-tight text-foreground truncate">
                   NginxPulse
                 </span>
-                <Badge variant="outline" className="text-[9px] uppercase font-bold border-border text-foreground py-0 px-1.5">
+                <Badge variant="outline" className="text-[9px] uppercase font-bold border-border text-foreground py-0 px-1.5 hidden sm:inline-flex shrink-0">
                   PWA
                 </Badge>
               </div>
@@ -198,7 +198,7 @@ export default function Navbar({ onRefreshData }) {
         </div>
 
         {/* Right: Actions, Badges & User */}
-        <div className="flex items-center space-x-1.5 sm:space-x-2 md:space-x-3 shrink-0">
+        <div className="flex items-center space-x-1 sm:space-x-2 md:space-x-3 shrink-0">
           {/* Network Online / Offline Pill */}
           <div className="hidden lg:flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-muted/50 border border-border text-[11px]">
             {isOnline ? (
@@ -244,7 +244,7 @@ export default function Navbar({ onRefreshData }) {
               onClick={handleInstallClick}
               title="Install App"
               aria-label="Install App"
-              className="h-8 px-2 sm:px-3 text-xs border-primary/40 text-primary hover:bg-primary/10 shadow-sm shrink-0 flex items-center justify-center"
+              className="h-8 w-8 sm:w-auto px-0 sm:px-3 text-xs border-primary/40 text-primary hover:bg-primary/10 shadow-sm shrink-0 flex items-center justify-center"
             >
               <Download className="h-3.5 w-3.5 sm:mr-1.5" />
               <span className="hidden sm:inline">Install App</span>
@@ -274,7 +274,7 @@ export default function Navbar({ onRefreshData }) {
             loading={reloading}
             title="Reload Nginx"
             aria-label="Reload Nginx"
-            className="h-8 px-2.5 sm:px-3 text-xs shadow-sm shrink-0 flex items-center justify-center"
+            className="h-8 w-8 sm:w-auto px-0 sm:px-3 text-xs shadow-sm shrink-0 flex items-center justify-center"
           >
             <RefreshCw className="h-3.5 w-3.5 sm:mr-1.5" />
             <span className="hidden sm:inline">Reload Nginx</span>

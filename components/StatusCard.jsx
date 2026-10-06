@@ -17,11 +17,11 @@ export default function StatusCard({ title, value, subtitle, icon: Icon, color =
   return (
     <Card className="p-3.5 sm:p-5 border-border bg-card/80 transition-all hover:translate-y-[-2px] hover:border-foreground/30 hover:shadow-md flex flex-col justify-between">
       <div>
-        <div className="flex items-start justify-between gap-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground leading-snug">{title}</span>
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
+          <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted-foreground leading-snug min-w-0 line-clamp-2">{title}</span>
           {Icon && (
-            <div className={cn("p-2 rounded-xl border shrink-0 flex items-center justify-center", iconColorMap[color] || iconColorMap.zinc)}>
-              <Icon className="h-4 w-4" />
+            <div className={cn("p-1.5 sm:p-2 rounded-xl border shrink-0 flex items-center justify-center", iconColorMap[color] || iconColorMap.zinc)}>
+              <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </div>
           )}
         </div>

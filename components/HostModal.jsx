@@ -86,9 +86,17 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
 
   useEffect(() => {
     if (host) {
-      const domains = Array.isArray(host.domain_names) 
-        ? host.domain_names.join(', ') 
-        : host.domain_names;
+      let domains = '';
+      if (Array.isArray(host.domain_names)) {
+        domains = host.domain_names.join(', ');
+      } else if (typeof host.domain_names === 'string') {
+        try {
+          const parsed = JSON.parse(host.domain_names);
+          domains = Array.isArray(parsed) ? parsed.join(', ') : host.domain_names;
+        } catch {
+          domains = host.domain_names;
+        }
+      }
 
       let locations = [];
       try {

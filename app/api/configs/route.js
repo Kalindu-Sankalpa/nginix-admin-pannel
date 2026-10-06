@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
-import { getNginxPaths, testNginxConfig, reloadNginx } from '@/lib/nginx-service';
+import { getNginxPaths, testNginxConfig, reloadNginx, safeWriteSystemFile } from '@/lib/nginx-service';
 import { getSessionUser } from '@/lib/auth';
 import { getDb } from '@/lib/db';
 
@@ -78,19 +78,21 @@ export async function GET(request) {
   }
 }
 
-export async function POST(request) {
+async function handleSaveConfig(request) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
-    const { filename, content } = await request.json();
+    const body = await request.json();
+    const rawFile = body.filename || body.file;
+    const content = body.content;
 
-    if (!filename || content === undefined) {
+    if (!rawFile || content === undefined) {
       return NextResponse.json({ error: 'Filename and content are required' }, { status: 400 });
     }
 
     const paths = getNginxPaths();
-    const safeName = path.basename(filename);
+    const safeName = path.basename(rawFile);
     const targetPath = safeName === 'nginx.conf' 
       ? path.join(paths.confDir, 'nginx.conf') 
       : path.join(paths.sitesAvailable, safeName);
@@ -110,15 +112,15 @@ export async function POST(request) {
       `).run(safeName, targetPath, previousContent);
     }
 
-    // Write new content
-    fs.writeFileSync(targetPath, content, 'utf8');
+    // Write new content safely (handles root permissions via sudo fallback if needed)
+    await safeWriteSystemFile(targetPath, content);
 
     // Run syntax test
     const testResult = await testNginxConfig();
     if (!testResult.success) {
       // Rollback to original content
       if (previousContent !== null) {
-        fs.writeFileSync(targetPath, previousContent, 'utf8');
+        await safeWriteSystemFile(targetPath, previousContent);
       }
       return NextResponse.json({
         error: `Syntax test failed. Changes were automatically reverted.\n${testResult.output}`,
@@ -139,4 +141,12 @@ export async function POST(request) {
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Failed to save configuration' }, { status: 500 });
   }
+}
+
+export async function POST(request) {
+  return handleSaveConfig(request);
+}
+
+export async function PUT(request) {
+  return handleSaveConfig(request);
 }

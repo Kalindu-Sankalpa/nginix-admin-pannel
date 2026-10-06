@@ -181,14 +181,15 @@ export default function HostsPage() {
 
                 return (
                   <Card key={h.id} className="p-4 border-border bg-card/90 space-y-3 shadow-sm">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-2">
-                        <span className="font-bold text-sm text-foreground">{h.name}</span>
-                        <Badge variant={h.type === 'static' ? 'secondary' : 'default'} className="text-[10px] py-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center space-x-2 min-w-0">
+                        <span className="font-bold text-sm text-foreground truncate">{h.name}</span>
+                        <Badge variant={h.type === 'static' ? 'secondary' : 'default'} className="text-[10px] py-0 shrink-0">
                           {h.type}
                         </Badge>
                       </div>
                       <Switch
+                        className="shrink-0"
                         checked={h.enabled}
                         onCheckedChange={() => handleToggle(h.id)}
                       />
@@ -205,20 +206,20 @@ export default function HostsPage() {
                         <ExternalLink className="h-3 w-3 shrink-0" />
                       </a>
                       {domains.length > 1 && (
-                        <p className="text-[10px] text-muted-foreground">+{domains.length - 1} additional aliases</p>
+                        <p className="text-[10px] text-muted-foreground truncate">+{domains.length - 1} additional aliases</p>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/60">
-                      <span>{h.type === 'proxy' ? `Forward: ${h.forward_host}:${h.forward_port}` : h.type === 'static' ? 'Static Files' : 'Redirect'}</span>
-                      <div className="flex items-center space-x-2">
-                        <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[9px] py-0">
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border/60 gap-2">
+                      <span className="truncate min-w-0">{h.type === 'proxy' ? `Forward: ${h.forward_host}:${h.forward_port}` : h.type === 'static' ? 'Static Files' : 'Redirect'}</span>
+                      <div className="flex items-center space-x-1 sm:space-x-2 shrink-0">
+                        <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[9px] py-0 shrink-0">
                           {h.ssl_enabled ? 'SSL' : 'HTTP'}
                         </Badge>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
                           onClick={() => {
                             setSelectedHost(h);
                             setIsModalOpen(true);
@@ -229,7 +230,7 @@ export default function HostsPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
                           onClick={() => handleDelete(h.id, h.name)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />

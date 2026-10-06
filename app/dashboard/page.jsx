@@ -242,14 +242,15 @@ export default function DashboardPage() {
                 ) : (
                   hosts.slice(0, 5).map(h => (
                     <Card key={h.id} className="p-3.5 border-border bg-card/90 space-y-2.5 shadow-sm">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <span className="font-bold text-xs text-foreground">{h.name}</span>
-                          <Badge variant={h.type === 'static' ? 'secondary' : 'default'} className="text-[9px] py-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center space-x-2 min-w-0">
+                          <span className="font-bold text-xs text-foreground truncate">{h.name}</span>
+                          <Badge variant={h.type === 'static' ? 'secondary' : 'default'} className="text-[9px] py-0 shrink-0">
                             {h.type}
                           </Badge>
                         </div>
                         <Switch
+                          className="shrink-0"
                           checked={h.enabled}
                           onCheckedChange={() => handleToggleHost(h.id)}
                         />
@@ -259,9 +260,9 @@ export default function DashboardPage() {
                         {Array.isArray(h.domain_names) ? h.domain_names[0] : (typeof h.domain_names === 'string' ? JSON.parse(h.domain_names || '["localhost"]')[0] : 'localhost')}
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/60">
-                        <span>Target: {h.type === 'proxy' ? `${h.forward_host}:${h.forward_port}` : h.type === 'static' ? 'Static Files' : 'Redirect'}</span>
-                        <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[9px] py-0">
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/60 gap-2">
+                        <span className="truncate min-w-0">Target: {h.type === 'proxy' ? `${h.forward_host}:${h.forward_port}` : h.type === 'static' ? 'Static Files' : 'Redirect'}</span>
+                        <Badge variant={h.ssl_enabled ? 'success' : 'outline'} className="text-[9px] py-0 shrink-0">
                           {h.ssl_enabled ? 'SSL' : 'No SSL'}
                         </Badge>
                       </div>

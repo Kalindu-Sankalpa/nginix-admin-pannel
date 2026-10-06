@@ -67,7 +67,7 @@ export default function RootLayout({ children }) {
       </head>
       <body className="bg-background text-foreground min-h-screen antialiased flex flex-col font-sans selection:bg-primary selection:text-primary-foreground">
         <PwaRegister />
-        <div className="flex-1 pb-16 md:pb-0 flex flex-col">
+        <div className="flex-1 pb-20 md:pb-0 flex flex-col">
           {children}
         </div>
         <BottomNav />

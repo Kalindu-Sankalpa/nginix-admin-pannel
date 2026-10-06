@@ -154,17 +154,48 @@ export async function POST(request) {
       rate_limit_burst: parsed.rate_limit_burst || 20,
     };
 
-    const res = insertStmt.run(hostRecord);
+    // Check if host already exists in database
+    const domainStr = parsed.domain_names && parsed.domain_names[0] ? parsed.domain_names[0] : '';
+    let existingHost = null;
+    if (domainStr) {
+      existingHost = db.prepare('SELECT id FROM hosts WHERE domain_names LIKE ? OR name = ?').get(`%"${domainStr}"%`, parsed.name);
+    } else {
+      existingHost = db.prepare('SELECT id FROM hosts WHERE name = ?').get(parsed.name);
+    }
+
+    let finalHostId;
+    if (existingHost) {
+      const updateStmt = db.prepare(`
+        UPDATE hosts SET
+          name = @name, domain_names = @domain_names, type = @type, enabled = @enabled,
+          forward_scheme = @forward_scheme, forward_host = @forward_host, forward_port = @forward_port,
+          static_path = @static_path, spa_mode = @spa_mode, redirect_url = @redirect_url,
+          redirect_code = @redirect_code, websocket_support = @websocket_support,
+          ssl_enabled = @ssl_enabled, ssl_forced = @ssl_forced, ssl_certificate_id = @ssl_certificate_id,
+          hsts_enabled = @hsts_enabled, http2_enabled = @http2_enabled,
+          client_max_body_size = @client_max_body_size, custom_locations = @custom_locations,
+          custom_nginx_config = @custom_nginx_config, basic_auth_enabled = @basic_auth_enabled,
+          ip_whitelist = @ip_whitelist, rate_limit_enabled = @rate_limit_enabled,
+          rate_limit_rate = @rate_limit_rate, rate_limit_burst = @rate_limit_burst,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = @id
+      `);
+      updateStmt.run({ ...hostRecord, id: existingHost.id });
+      finalHostId = existingHost.id;
+    } else {
+      const res = insertStmt.run(hostRecord);
+      finalHostId = res.lastInsertRowid;
+    }
 
     db.prepare(`
       INSERT INTO audit_logs (user_email, action, details)
       VALUES (?, 'import_host', ?)
-    `).run(user.email, `Imported and reverse-engineered existing Nginx config for '${parsed.name}' (${parsed.domain_names.join(', ')})`);
+    `).run(user.email, `${existingHost ? 'Re-synced' : 'Imported'} Nginx configuration for '${parsed.name}' (${parsed.domain_names.join(', ')})`);
 
     return NextResponse.json({
       success: true,
-      message: `Successfully imported '${parsed.name}' into GUI dashboard!`,
-      host: { id: res.lastInsertRowid, ...hostRecord, domain_names: parsed.domain_names }
+      message: `Successfully ${existingHost ? 'synced' : 'imported'} '${parsed.name}' into GUI dashboard!`,
+      host: { id: finalHostId, ...hostRecord, domain_names: parsed.domain_names }
     });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Import failed' }, { status: 500 });
