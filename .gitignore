@@ -16,6 +16,9 @@
 # misc
 .DS_Store
 *.pem
+*.tar.gz
+*.zip
+*.tgz
 
 # debug
 npm-debug.log*
