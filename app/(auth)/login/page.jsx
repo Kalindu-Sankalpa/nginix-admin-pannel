@@ -32,9 +32,9 @@ import ThemeToggle from '@/components/ThemeToggle';
 
 export default function LoginPage() {
   const router = useRouter();
-  const [authMethod, setAuthMethod] = useState('passkey');
+  const [authMethod, setAuthMethod] = useState('password');
   const [email, setEmail] = useState('admin@masteracademy.lk');
-  const [password, setPassword] = useState('admin123456');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [error, setError] = useState(null);
