@@ -29,6 +29,7 @@ echo "📦 [2/5] Assembling standalone runtime package..."
 mkdir -p .next/standalone/.next
 cp -r .next/static .next/standalone/.next/
 cp -r public .next/standalone/
+rm -rf .next/standalone/data
 
 # Create archive of standalone release
 tar -czf "$RELEASE_ARCHIVE" -C .next/standalone .
@@ -76,14 +77,21 @@ if [ ! -f "$APP_DIR/.env" ]; then
 NODE_ENV=production
 PORT=3005
 HOSTNAME=127.0.0.1
+PUBLIC_DOMAIN=nginix.kosuke-sahashi.space
+DATA_DIR=$APP_DIR/data
 JWT_SECRET=${RANDOM_SECRET}
 DEV_MODE_SIMULATE_NGINX=false
 ENVEOF
   chmod 600 "$APP_DIR/.env"
   echo "  🔒 Generated secure production .env with unique 256-bit JWT_SECRET."
+else
+  grep -q "PUBLIC_DOMAIN" "$APP_DIR/.env" || echo "PUBLIC_DOMAIN=nginix.kosuke-sahashi.space" >> "$APP_DIR/.env"
+  grep -q "DATA_DIR" "$APP_DIR/.env" || echo "DATA_DIR=$APP_DIR/data" >> "$APP_DIR/.env"
 fi
 
-# Ensure database permissions are restricted to owner only
+# Ensure database directory and file permissions are restricted to owner only
+mkdir -p "$APP_DIR/data"
+chmod 700 "$APP_DIR/data"
 if [ -f "$APP_DIR/data/nginxpulse.db" ]; then
   chmod 600 "$APP_DIR/data/nginxpulse.db"
 fi
@@ -92,6 +100,7 @@ fi
 mkdir -p "$APP_DIR/.next/standalone"
 tar -xzf /tmp/nginxpulse_release.tar.gz -C "$APP_DIR/.next/standalone"
 rm -f /tmp/nginxpulse_release.tar.gz
+rm -rf "$APP_DIR/.next/standalone/data"
 
 # Sync standalone public and static to root for standard fallback paths
 mkdir -p "$APP_DIR/public" "$APP_DIR/.next/static"
@@ -124,6 +133,7 @@ WorkingDirectory=$APP_DIR
 Environment=NODE_ENV=production
 Environment=PORT=3005
 Environment=HOSTNAME=127.0.0.1
+Environment=DATA_DIR=$APP_DIR/data
 EnvironmentFile=-$APP_DIR/.env
 ExecStart=/usr/bin/node $APP_DIR/.next/standalone/server.js
 Restart=always

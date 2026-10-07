@@ -31,6 +31,29 @@ function resolveJwtSecret() {
 
 const JWT_SECRET = resolveJwtSecret();
 
+function getRedirectUrl(path, request) {
+  let host =
+    request.headers.get('x-forwarded-host') ||
+    request.headers.get('host') ||
+    request.nextUrl.host;
+
+  if (
+    process.env.NODE_ENV === 'production' &&
+    (!host || host.includes('localhost') || host.includes('127.0.0.1'))
+  ) {
+    const configuredDomain =
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.PUBLIC_DOMAIN ||
+      'nginix.kosuke-sahashi.space';
+    host = configuredDomain.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  }
+
+  const proto =
+    request.headers.get('x-forwarded-proto') ||
+    (request.url.startsWith('https') ? 'https' : 'http');
+  return new URL(path, `${proto}://${host}`);
+}
+
 export async function middleware(request) {
   const { pathname } = request.nextUrl;
 
@@ -60,14 +83,14 @@ export async function middleware(request) {
   // 3. Handle root path redirect
   if (pathname === '/') {
     return NextResponse.redirect(
-      new URL(isAuthenticated ? '/dashboard' : '/login', request.url)
+      getRedirectUrl(isAuthenticated ? '/dashboard' : '/login', request)
     );
   }
 
   // 4. If visiting login page while already authenticated, go to dashboard
   if (pathname === '/login') {
     if (isAuthenticated) {
-      return NextResponse.redirect(new URL('/dashboard', request.url));
+      return NextResponse.redirect(getRedirectUrl('/dashboard', request));
     }
     return NextResponse.next();
   }
@@ -86,7 +109,7 @@ export async function middleware(request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const loginUrl = new URL('/login', request.url);
+    const loginUrl = getRedirectUrl('/login', request);
     loginUrl.searchParams.set('from', pathname);
     return NextResponse.redirect(loginUrl);
   }

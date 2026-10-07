@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { getNginxPaths } from '@/lib/nginx-service';
 import { getSessionUser } from '@/lib/auth';
+import { getDataDir } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +24,7 @@ export async function GET(request) {
 
   // If local log file doesn't exist, ensure simulated log directory and file exist with sample lines
   if (!fs.existsSync(logFilePath)) {
-    const simLogDir = path.join(process.cwd(), 'data', 'nginx-test', 'logs');
+    const simLogDir = path.join(getDataDir(), 'nginx-test', 'logs');
     if (!fs.existsSync(simLogDir)) {
       fs.mkdirSync(simLogDir, { recursive: true });
     }
