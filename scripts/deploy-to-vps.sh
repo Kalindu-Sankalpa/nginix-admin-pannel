@@ -69,6 +69,25 @@ fi
 ls -t "$BACKUP_DIR"/nginxpulse_backup_*.db 2>/dev/null | tail -n +3 | xargs -r rm -f
 ls -t "$BACKUP_DIR"/.env_backup_* 2>/dev/null | tail -n +3 | xargs -r rm -f
 
+# Ensure secure production .env exists with strong random JWT_SECRET
+if [ ! -f "$APP_DIR/.env" ]; then
+  RANDOM_SECRET=$(openssl rand -hex 32)
+  cat > "$APP_DIR/.env" << ENVEOF
+NODE_ENV=production
+PORT=3005
+HOSTNAME=127.0.0.1
+JWT_SECRET=${RANDOM_SECRET}
+DEV_MODE_SIMULATE_NGINX=false
+ENVEOF
+  chmod 600 "$APP_DIR/.env"
+  echo "  🔒 Generated secure production .env with unique 256-bit JWT_SECRET."
+fi
+
+# Ensure database permissions are restricted to owner only
+if [ -f "$APP_DIR/data/nginxpulse.db" ]; then
+  chmod 600 "$APP_DIR/data/nginxpulse.db"
+fi
+
 # Extract new release into .next/standalone
 mkdir -p "$APP_DIR/.next/standalone"
 tar -xzf /tmp/nginxpulse_release.tar.gz -C "$APP_DIR/.next/standalone"
@@ -90,8 +109,8 @@ fi
 # Clean up VPS compiler cache (.next/cache) and devDependencies if present
 rm -rf "$APP_DIR/.next/cache"
 
-# Update systemd service to run lightweight node .next/standalone/server.js directly
-echo "  ⚙️ Updating Systemd service to run standalone server..."
+# Update systemd service to run lightweight node .next/standalone/server.js strictly on 127.0.0.1
+echo "  ⚙️ Updating Systemd service to run standalone server (Isolated on 127.0.0.1)..."
 SERVICE_FILE="/etc/systemd/system/nginxpulse.service"
 echo 'ksw@2004' | sudo -S bash -c "cat > $SERVICE_FILE << 'SVCEOF'
 [Unit]
@@ -104,6 +123,8 @@ User=kosuke
 WorkingDirectory=$APP_DIR
 Environment=NODE_ENV=production
 Environment=PORT=3005
+Environment=HOSTNAME=127.0.0.1
+EnvironmentFile=-$APP_DIR/.env
 ExecStart=/usr/bin/node $APP_DIR/.next/standalone/server.js
 Restart=always
 RestartSec=3

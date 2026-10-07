@@ -42,6 +42,28 @@ export async function PUT(request, { params }) {
       ? data.domain_names
       : String(data.domain_names || '').split(/[\s,]+/).filter(Boolean);
 
+    // Validate domain names to prevent Nginx directive injection
+    const DOMAIN_REGEX = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z0-9]{2,}$|^(?:localhost)$/;
+    for (const d of domainsArray) {
+      if (!DOMAIN_REGEX.test(d)) {
+        return NextResponse.json({ error: `Invalid domain syntax: '${d}'. Only valid domain names or localhost are permitted.` }, { status: 400 });
+      }
+    }
+
+    // Validate forward host and port
+    const hostType = data.type || existing.type;
+    if (hostType === 'proxy') {
+      const fHost = String(data.forward_host !== undefined ? data.forward_host : existing.forward_host).trim();
+      const HOST_REGEX = /^(?:(?:[0-9]{1,3}\.){3}[0-9]{1,3}|[a-zA-Z0-9.-]+)$/;
+      if (!HOST_REGEX.test(fHost)) {
+        return NextResponse.json({ error: 'Invalid forward host syntax.' }, { status: 400 });
+      }
+      const fPort = Number(data.forward_port !== undefined ? data.forward_port : existing.forward_port);
+      if (isNaN(fPort) || fPort < 1 || fPort > 65535) {
+        return NextResponse.json({ error: 'Forward port must be an integer between 1 and 65535.' }, { status: 400 });
+      }
+    }
+
     let sslCert = null;
     if (data.ssl_enabled && data.ssl_certificate_id) {
       sslCert = db.prepare('SELECT * FROM ssl_certificates WHERE id = ?').get(data.ssl_certificate_id);

@@ -1,10 +1,19 @@
 import fs from 'fs';
 import path from 'path';
 import { getNginxPaths } from '@/lib/nginx-service';
+import { getSessionUser } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
+  const user = await getSessionUser();
+  if (!user) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   const { searchParams } = new URL(request.url);
   const logType = searchParams.get('type') || 'access'; // 'access' or 'error'
 
