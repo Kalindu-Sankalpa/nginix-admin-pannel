@@ -107,6 +107,17 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
         locations = [];
       }
 
+      const normalizedLocations = (Array.isArray(locations) ? locations : []).map(loc => ({
+        path: loc.path || '/',
+        type: loc.type || (loc.alias_path ? 'alias' : 'proxy'),
+        alias_path: loc.alias_path || '',
+        php_enabled: loc.php_enabled !== false,
+        php_socket: loc.php_socket || 'unix:/var/run/php/php8.4-fpm.sock',
+        proxy_pass: loc.proxy_pass || (loc.forward_host ? `${loc.forward_scheme || 'http'}://${loc.forward_host}:${loc.forward_port || 80}` : ''),
+        websocket: Boolean(loc.websocket),
+        custom_config: loc.custom_config || ''
+      }));
+
       setFormData({
         name: host.name || '',
         domain_names: domains || '',
@@ -126,7 +137,7 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
         hsts_enabled: Boolean(host.hsts_enabled),
         http2_enabled: host.http2_enabled !== false,
         client_max_body_size: host.client_max_body_size || '50M',
-        custom_locations: locations,
+        custom_locations: normalizedLocations,
         custom_nginx_config: host.custom_nginx_config || '',
         basic_auth_enabled: Boolean(host.basic_auth_enabled),
         basic_auth_user: host.basic_auth_user || '',
@@ -202,7 +213,17 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
         ssl_enabled: parsed.ssl_enabled,
         http2_enabled: parsed.http2_enabled,
         client_max_body_size: parsed.client_max_body_size || '50M',
-        custom_locations: parsed.custom_locations || []
+        custom_locations: (parsed.custom_locations || []).map(loc => ({
+          path: loc.path || '/',
+          type: loc.type || (loc.alias_path ? 'alias' : 'proxy'),
+          alias_path: loc.alias_path || '',
+          php_enabled: loc.php_enabled !== false,
+          php_socket: loc.php_socket || 'unix:/var/run/php/php8.4-fpm.sock',
+          proxy_pass: loc.proxy_pass || '',
+          websocket: Boolean(loc.websocket),
+          custom_config: loc.custom_config || ''
+        })),
+        custom_nginx_config: parsed.custom_nginx_config || ''
       }));
       setShowPasteModal(false);
       setPasteConfigText('');
@@ -257,11 +278,21 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
   };
 
   const addLocation = () => {
+    const isStatic = formData.type === 'static';
     setFormData(prev => ({
       ...prev,
       custom_locations: [
         ...prev.custom_locations,
-        { path: '/api', proxy_pass: 'http://127.0.0.1:4000', websocket: false, custom_config: '' }
+        {
+          path: isStatic ? '/new-quiz/' : '/api',
+          type: isStatic ? 'alias' : 'proxy',
+          alias_path: isStatic && formData.static_path ? `${formData.static_path.replace(/\/+$/, '')}/new-quiz/` : '',
+          php_enabled: true,
+          php_socket: 'unix:/var/run/php/php8.4-fpm.sock',
+          proxy_pass: isStatic ? '' : 'http://127.0.0.1:4000',
+          websocket: false,
+          custom_config: ''
+        }
       ]
     }));
   };
@@ -710,7 +741,7 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
                 <div className="flex items-center justify-between">
                   <div>
                     <Label className="text-xs font-semibold">Custom Location Blocks</Label>
-                    <p className="text-[11px] text-muted-foreground">Route subpaths (e.g. /api or /ws) to separate ports</p>
+                    <p className="text-[11px] text-muted-foreground">Route subpaths to separate ports (Proxy) or VPS folders (Alias)</p>
                   </div>
                   <Button type="button" variant="outline" size="sm" onClick={addLocation}>
                     <Plus className="h-3.5 w-3.5 mr-1" />
@@ -718,37 +749,105 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
                   </Button>
                 </div>
 
-                {formData.custom_locations.map((loc, idx) => (
-                  <div key={idx} className="p-3 rounded-lg bg-card border border-border space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold text-foreground">Location #{idx + 1}</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 text-destructive hover:bg-destructive/10"
-                        onClick={() => removeLocation(idx)}
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
+                {formData.custom_locations.map((loc, idx) => {
+                  const locType = loc.type || (loc.alias_path ? 'alias' : 'proxy');
+                  return (
+                    <div key={idx} className="p-3.5 rounded-lg bg-card border border-border space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <span className="text-[11px] font-bold text-foreground">Location #{idx + 1}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-mono">
+                            {loc.path || '/'}
+                          </span>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-destructive hover:bg-destructive/10"
+                          onClick={() => removeLocation(idx)}
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Input
-                        placeholder="Path: e.g. /api"
-                        value={loc.path}
-                        onChange={e => updateLocation(idx, 'path', e.target.value)}
-                        className="text-xs"
-                      />
-                      <Input
-                        placeholder="proxy_pass: e.g. http://127.0.0.1:4000"
-                        value={loc.proxy_pass}
-                        onChange={e => updateLocation(idx, 'proxy_pass', e.target.value)}
-                        className="text-xs font-mono"
-                      />
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <div className="space-y-1">
+                          <Label className="text-[10px] text-muted-foreground">Subpath URL</Label>
+                          <Input
+                            placeholder="/topic-6-quiz/"
+                            value={loc.path}
+                            onChange={e => updateLocation(idx, 'path', e.target.value)}
+                            className="text-xs font-mono"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[10px] text-muted-foreground">Location Type</Label>
+                          <Select
+                            value={locType}
+                            onChange={e => updateLocation(idx, 'type', e.target.value)}
+                            className="text-xs"
+                          >
+                            <option value="alias">Static Folder Alias (alias ...)</option>
+                            <option value="proxy">Reverse Proxy (proxy_pass)</option>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-[10px] text-muted-foreground">
+                            {locType === 'alias' ? 'VPS Directory Path' : 'Upstream Target (proxy_pass)'}
+                          </Label>
+                          {locType === 'alias' ? (
+                            <Input
+                              placeholder="/home/kosuke/al-ict-quiz/topic-6-quiz/"
+                              value={loc.alias_path || ''}
+                              onChange={e => updateLocation(idx, 'alias_path', e.target.value)}
+                              className="text-xs font-mono"
+                            />
+                          ) : (
+                            <Input
+                              placeholder="http://127.0.0.1:4000"
+                              value={loc.proxy_pass || ''}
+                              onChange={e => updateLocation(idx, 'proxy_pass', e.target.value)}
+                              className="text-xs font-mono"
+                            />
+                          )}
+                        </div>
+                      </div>
+
+                      {locType === 'alias' && (
+                        <div className="pt-2 flex items-center justify-between border-t border-border/50 text-xs">
+                          <span className="text-[11px] text-muted-foreground">PHP FastCGI Execution</span>
+                          <div className="flex items-center space-x-2">
+                            <span className="text-[10px] font-mono text-muted-foreground">{loc.php_socket || 'php-fpm'}</span>
+                            <Switch
+                              checked={loc.php_enabled !== false}
+                              onCheckedChange={checked => updateLocation(idx, 'php_enabled', checked)}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
+                  );
+                })}
+              </div>
+
+              {/* Advanced Custom Directives */}
+              <div className="p-4 rounded-xl bg-muted/20 border border-border space-y-2">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-xs font-semibold">Advanced Custom Directives</Label>
+                    <p className="text-[11px] text-muted-foreground">Raw Nginx directives injected directly into the server block</p>
                   </div>
-                ))}
+                </div>
+                <textarea
+                  rows={4}
+                  placeholder="# e.g. location ~ \.php$ { include snippets/fastcgi-php.conf; fastcgi_pass ...; }"
+                  value={formData.custom_nginx_config || ''}
+                  onChange={e => setFormData({ ...formData, custom_nginx_config: e.target.value })}
+                  className="w-full bg-background border border-border rounded-lg p-3 text-xs text-foreground font-mono focus:outline-none focus:ring-1 focus:ring-ring"
+                />
               </div>
             </div>
           )}
