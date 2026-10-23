@@ -45,3 +45,4 @@ next-env.d.ts
 
 # Antigravity agent files
 .agent/
+.agents/
