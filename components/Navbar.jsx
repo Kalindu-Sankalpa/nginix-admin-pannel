@@ -10,16 +10,35 @@ import {
   Terminal, 
   Download,
   Wifi,
-  WifiOff
+  WifiOff,
+  Menu,
+  LayoutDashboard,
+  Globe,
+  Cpu,
+  ShieldCheck,
+  FileCode2,
+  FileText,
+  Settings
 } from 'lucide-react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Toast } from '@/components/ui/toast';
 import { promptPwaInstall } from '@/components/PwaRegister';
 import ThemeToggle from '@/components/ThemeToggle';
+
+const MOBILE_NAV_ITEMS = [
+  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { name: 'Proxy & Hosts', href: '/hosts', icon: Globe, badge: 'Live' },
+  { name: 'VPS Apps & Ports', href: '/processes', icon: Cpu, badge: 'Auto' },
+  { name: 'SSL Certificates', href: '/ssl', icon: ShieldCheck },
+  { name: 'Config Editor & Backups', href: '/configs', icon: FileCode2 },
+  { name: 'Live Logs Explorer', href: '/logs', icon: FileText },
+  { name: 'System Settings', href: '/settings', icon: Settings },
+];
 
 export default function Navbar({ onRefreshData }) {
   const router = useRouter();
@@ -30,6 +49,7 @@ export default function Navbar({ onRefreshData }) {
   const [reloading, setReloading] = useState(false);
   const [testResult, setTestResult] = useState(null);
   const [showTestModal, setShowTestModal] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState(null);
   const [isOnline, setIsOnline] = useState(true);
   const [canInstallPwa, setCanInstallPwa] = useState(false);
@@ -146,8 +166,17 @@ export default function Navbar({ onRefreshData }) {
   return (
     <>
       <header className="h-16 border-b border-border bg-card/80 backdrop-blur-md sticky top-0 z-40 px-3 sm:px-4 md:px-6 flex items-center justify-between">
-        {/* Left: Brand */}
+        {/* Left: Brand & Mobile Menu Trigger */}
         <div className="flex items-center space-x-2 sm:space-x-3 min-w-0">
+          <button
+            type="button"
+            className="md:hidden p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-border/80 shrink-0 transition-colors"
+            onClick={() => setIsMobileMenuOpen(true)}
+            aria-label="Open Navigation Menu"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
+
           <Link href="/dashboard" className="flex items-center space-x-2 sm:space-x-2.5 min-w-0">
             <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm shrink-0">
               <Server className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
@@ -322,6 +351,69 @@ export default function Navbar({ onRefreshData }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Mobile Drawer Navigation */}
+      <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+        <SheetContent side="left" onClose={() => setIsMobileMenuOpen(false)} className="w-72 p-4">
+          <div className="space-y-6">
+            <div className="flex items-center space-x-2.5 pb-4 border-b border-border">
+              <div className="h-9 w-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
+                <Server className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <span className="font-bold text-base text-foreground">NginxPulse</span>
+                <p className="text-[10px] text-muted-foreground">Mobile Control Menu</p>
+              </div>
+            </div>
+
+            <nav className="space-y-1">
+              {MOBILE_NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = pathname === item.href || (item.href !== '/dashboard' && pathname?.startsWith(item.href));
+
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all ${
+                      isActive
+                        ? 'bg-primary/15 text-primary border border-primary/25 font-bold shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3">
+                      <Icon className={`h-4 w-4 ${isActive ? 'text-primary' : 'text-muted-foreground'}`} />
+                      <span>{item.name}</span>
+                    </div>
+                    {item.badge && (
+                      <Badge variant={isActive ? "default" : "secondary"} className="text-[9px] py-0 px-1.5">
+                        {item.badge}
+                      </Badge>
+                    )}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="pt-4 border-t border-border space-y-2">
+            <div className="flex items-center justify-between px-1 text-xs">
+              <span className="text-muted-foreground">Theme</span>
+              <ThemeToggle />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleLogout}
+              className="w-full text-xs text-destructive hover:bg-destructive/10 justify-start"
+            >
+              <LogOut className="h-4 w-4 mr-2" />
+              <span>Sign Out</span>
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

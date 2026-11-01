@@ -37,6 +37,7 @@ yarn-error.log*
 /data/backups/
 /data/nginx-test/
 /data/ssl/
+/backups/
 
 
 # typescript

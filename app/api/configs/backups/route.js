@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import fs from 'fs';
 import { getDb } from '@/lib/db';
 import { getSessionUser } from '@/lib/auth';
-import { testNginxConfig, reloadNginx } from '@/lib/nginx-service';
+import { testNginxConfig, reloadNginx, safeWriteSystemFile } from '@/lib/nginx-service';
 
 export async function GET() {
   const user = await getSessionUser();
@@ -46,8 +46,8 @@ export async function POST(request) {
       `).run(backup.filename, backup.filepath, current, backup.host_id);
     }
 
-    // Restore backup content
-    fs.writeFileSync(backup.filepath, backup.content, 'utf8');
+    // Restore backup content safely with sudo permission fallback
+    await safeWriteSystemFile(backup.filepath, backup.content);
 
     // Test Nginx
     const test = await testNginxConfig();

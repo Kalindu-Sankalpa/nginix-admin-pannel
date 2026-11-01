@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { 
   Server, 
   Lock, 
@@ -14,7 +14,7 @@ import {
   KeyRound,
   CheckCircle2
 } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,8 +30,10 @@ import {
 import { promptPwaInstall } from '@/components/PwaRegister';
 import ThemeToggle from '@/components/ThemeToggle';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const destination = searchParams?.get('from') || '/dashboard';
   const [authMethod, setAuthMethod] = useState('password');
   const [email, setEmail] = useState('admin@masteracademy.lk');
   const [password, setPassword] = useState('');
@@ -128,7 +130,7 @@ export default function LoginPage() {
       throw new Error(data.error || 'Passkey verification failed.');
     }
 
-    router.push('/dashboard');
+    router.push(destination);
   };
 
   const handlePasskeyLogin = async () => {
@@ -196,7 +198,7 @@ export default function LoginPage() {
         throw new Error(data.error || 'Invalid credentials');
       }
 
-      router.push('/dashboard');
+      router.push(destination);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -373,5 +375,17 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+      </div>
+    }>
+      <LoginForm />
+    </Suspense>
   );
 }

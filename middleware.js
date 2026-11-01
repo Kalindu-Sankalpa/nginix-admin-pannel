@@ -37,14 +37,15 @@ function getRedirectUrl(path, request) {
     request.headers.get('host') ||
     request.nextUrl.host;
 
+  const configuredDomain =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.PUBLIC_DOMAIN;
+
   if (
+    configuredDomain &&
     process.env.NODE_ENV === 'production' &&
     (!host || host.includes('localhost') || host.includes('127.0.0.1'))
   ) {
-    const configuredDomain =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      process.env.PUBLIC_DOMAIN ||
-      'nginix.kosuke-sahashi.space';
     host = configuredDomain.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   }
 

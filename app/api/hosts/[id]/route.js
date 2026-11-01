@@ -100,8 +100,8 @@ export async function PUT(request, { params }) {
       rate_limit_burst: data.rate_limit_burst ? Number(data.rate_limit_burst) : existing.rate_limit_burst,
     };
 
-    // Apply to Nginx
-    await applyHostConfig({ ...updatedRecord, domain_names: domainsArray }, sslCert);
+    // Apply to Nginx (passing existing host to handle domain rename cleanup)
+    await applyHostConfig({ ...updatedRecord, domain_names: domainsArray }, sslCert, existing);
 
     // Update database
     db.prepare(`

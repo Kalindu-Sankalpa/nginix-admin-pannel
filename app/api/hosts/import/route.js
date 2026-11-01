@@ -71,13 +71,15 @@ export async function POST(request) {
     let isEnabledOnSystem = true;
 
     if (filename && !rawConfig) {
-      const filePath = path.join(paths.sitesAvailable, filename);
+      const safeFilename = path.basename(filename);
+      const filePath = path.join(paths.sitesAvailable, safeFilename);
       if (!fs.existsSync(filePath)) {
-        return NextResponse.json({ error: `File '${filename}' not found in sites-available` }, { status: 404 });
+        return NextResponse.json({ error: `File '${safeFilename}' not found in sites-available` }, { status: 404 });
       }
       contentToParse = fs.readFileSync(filePath, 'utf8');
-      const enabledPath = path.join(paths.sitesEnabled, filename);
+      const enabledPath = path.join(paths.sitesEnabled, safeFilename);
       isEnabledOnSystem = fs.existsSync(enabledPath);
+      fileNameRef = safeFilename;
     }
 
     if (!contentToParse) {

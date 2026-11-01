@@ -10,7 +10,8 @@ import {
   Calendar, 
   CheckCircle2, 
   AlertTriangle, 
-  Clock
+  Clock,
+  Trash2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -32,6 +33,21 @@ export default function SslPage() {
       console.error(e);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDeleteCert = async (certId, domain) => {
+    if (!confirm(`Are you sure you want to remove the SSL certificate for '${domain}'? Any hosts using this certificate will revert to unlinked status.`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/ssl?id=${certId}`, { method: 'DELETE' });
+      if (res.ok) {
+        fetchCerts();
+      }
+    } catch (e) {
+      console.error(e);
     }
   };
 
@@ -92,24 +108,36 @@ export default function SslPage() {
                         {cert.provider === 'letsencrypt' ? "Let's Encrypt" : 'Custom SSL'}
                       </Badge>
 
-                      {cert.status === 'active' && (
-                        <span className="flex items-center space-x-1 text-[11px] text-emerald-400 font-medium">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                          <span>Valid</span>
-                        </span>
-                      )}
-                      {cert.status === 'expiring' && (
-                        <span className="flex items-center space-x-1 text-[11px] text-amber-400 font-medium">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          <span>Expiring Soon</span>
-                        </span>
-                      )}
-                      {cert.status === 'expired' && (
-                        <span className="flex items-center space-x-1 text-[11px] text-destructive font-medium">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          <span>Expired</span>
-                        </span>
-                      )}
+                      <div className="flex items-center space-x-2">
+                        {cert.status === 'active' && (
+                          <span className="flex items-center space-x-1 text-[11px] text-emerald-400 font-medium">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            <span>Valid</span>
+                          </span>
+                        )}
+                        {cert.status === 'expiring' && (
+                          <span className="flex items-center space-x-1 text-[11px] text-amber-400 font-medium">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            <span>Expiring Soon</span>
+                          </span>
+                        )}
+                        {cert.status === 'expired' && (
+                          <span className="flex items-center space-x-1 text-[11px] text-destructive font-medium">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            <span>Expired</span>
+                          </span>
+                        )}
+
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          onClick={() => handleDeleteCert(cert.id, cert.domain)}
+                          title="Delete Certificate"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
 
                     <div>

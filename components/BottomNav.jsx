@@ -7,7 +7,7 @@ import {
   LayoutDashboard, 
   Globe, 
   Cpu, 
-  FileText, 
+  ShieldCheck, 
   Settings 
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -15,8 +15,8 @@ import { cn } from '@/lib/utils';
 const BOTTOM_NAV_ITEMS = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Hosts', href: '/hosts', icon: Globe },
+  { name: 'SSL', href: '/ssl', icon: ShieldCheck },
   { name: 'Ports', href: '/processes', icon: Cpu },
-  { name: 'Logs', href: '/logs', icon: FileText },
   { name: 'Settings', href: '/settings', icon: Settings },
 ];
 

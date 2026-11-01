@@ -59,6 +59,9 @@ if [ -f "$APP_DIR/data/nginxpulse.db" ]; then
   if [ -f "$APP_DIR/data/nginxpulse.db-wal" ]; then
     cp -p "$APP_DIR/data/nginxpulse.db-wal" "$BACKUP_DIR/nginxpulse_backup_${TIMESTAMP}.db-wal" 2>/dev/null || true
   fi
+  if [ -f "$APP_DIR/data/nginxpulse.db-shm" ]; then
+    cp -p "$APP_DIR/data/nginxpulse.db-shm" "$BACKUP_DIR/nginxpulse_backup_${TIMESTAMP}.db-shm" 2>/dev/null || true
+  fi
   echo "  💾 Database safely backed up to: $BACKUP_DIR/nginxpulse_backup_${TIMESTAMP}.db"
 fi
 
@@ -118,33 +121,16 @@ fi
 # Clean up VPS compiler cache (.next/cache) and devDependencies if present
 rm -rf "$APP_DIR/.next/cache"
 
-# Update systemd service to run lightweight node .next/standalone/server.js strictly on 127.0.0.1
-echo "  ⚙️ Updating Systemd service to run standalone server (Isolated on 127.0.0.1)..."
-SERVICE_FILE="/etc/systemd/system/nginxpulse.service"
-echo 'ksw@2004' | sudo -S bash -c "cat > $SERVICE_FILE << 'SVCEOF'
-[Unit]
-Description=NginxPulse - Nginx & VPS Admin Control Panel
-After=network.target nginx.service
-
-[Service]
-Type=simple
-User=kosuke
-WorkingDirectory=$APP_DIR
-Environment=NODE_ENV=production
-Environment=PORT=3005
-Environment=HOSTNAME=127.0.0.1
-Environment=DATA_DIR=$APP_DIR/data
-EnvironmentFile=-$APP_DIR/.env
-ExecStart=/usr/bin/node $APP_DIR/.next/standalone/server.js
-Restart=always
-RestartSec=3
-
-[Install]
-WantedBy=multi-user.target
-SVCEOF
-systemctl daemon-reload
-systemctl restart nginxpulse
-"
+# Restart NginxPulse service (Systemd supervisor restarts process automatically)
+echo "  🔄 Restarting NginxPulse service on VPS..."
+MAIN_PID=$(systemctl show -p MainPID --value nginxpulse 2>/dev/null || true)
+if [ -n "$MAIN_PID" ] && [ "$MAIN_PID" -gt 0 ] 2>/dev/null; then
+  kill -TERM "$MAIN_PID" 2>/dev/null || true
+  sleep 1
+  kill -9 "$MAIN_PID" 2>/dev/null || true
+else
+  pkill -9 -u "$USER" -f 'server.js' 2>/dev/null || true
+fi
 
 EOF
 
@@ -160,5 +146,5 @@ if [ "$STATUS_CODE" = "200" ]; then
   echo "=================================================================="
 else
   echo "⚠️ Warning: Health check returned HTTP $STATUS_CODE. Checking service logs..."
-  ssh "${VPS_USER}@${VPS_HOST}" "echo 'ksw@2004' | sudo -S journalctl -u nginxpulse -n 25 --no-pager"
+  ssh "${VPS_USER}@${VPS_HOST}" "journalctl -u nginxpulse -n 25 --no-pager"
 fi

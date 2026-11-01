@@ -219,21 +219,23 @@ export default function HostsPage() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground shrink-0"
+                          className="min-h-[44px] min-w-[44px] h-10 w-10 text-muted-foreground hover:text-foreground shrink-0"
                           onClick={() => {
                             setSelectedHost(h);
                             setIsModalOpen(true);
                           }}
+                          aria-label={`Edit host ${h.name}`}
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
+                          <Edit3 className="h-4 w-4" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
+                          className="min-h-[44px] min-w-[44px] h-10 w-10 text-muted-foreground hover:text-destructive shrink-0"
                           onClick={() => handleDelete(h.id, h.name)}
+                          aria-label={`Delete host ${h.name}`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </div>

@@ -58,6 +58,8 @@ export default function SslModal({ isOpen, onClose, onCertIssued }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           domain: customDomain.trim(),
+          cert: customCert.trim(),
+          key: customKey.trim(),
           certContent: customCert.trim(),
           keyContent: customKey.trim()
         })

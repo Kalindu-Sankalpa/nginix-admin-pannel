@@ -271,7 +271,15 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
       onSave(data.host);
       onClose();
     } catch (err) {
-      setError(err.message);
+      const msg = err.message || 'An error occurred';
+      setError(msg);
+      if (msg.toLowerCase().includes('domain') || msg.toLowerCase().includes('host') || msg.toLowerCase().includes('port') || msg.toLowerCase().includes('path')) {
+        setActiveTab('routing');
+      } else if (msg.toLowerCase().includes('ssl') || msg.toLowerCase().includes('certificate')) {
+        setActiveTab('ssl');
+      } else if (msg.toLowerCase().includes('rate') || msg.toLowerCase().includes('auth') || msg.toLowerCase().includes('whitelist')) {
+        setActiveTab('advanced');
+      }
     } finally {
       setLoading(false);
     }
@@ -388,7 +396,11 @@ export default function HostModal({ isOpen, onClose, onSave, host = null, prefil
         {/* Scrollable Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
           {error && (
-            <div className="p-3.5 rounded-xl bg-destructive/15 border border-destructive/30 text-destructive text-xs flex items-center space-x-2 animate-in fade-in">
+            <div
+              role="alert"
+              aria-live="assertive"
+              className="p-3.5 rounded-xl bg-destructive/15 border border-destructive/30 text-destructive text-xs flex items-center space-x-2 animate-in fade-in"
+            >
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
