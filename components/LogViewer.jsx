@@ -21,30 +21,42 @@ import { Badge } from '@/components/ui/badge';
 export default function LogViewer() {
   const [logType, setLogType] = useState('access');
   const [logs, setLogs] = useState([]);
+  const [errorMessage, setErrorMessage] = useState(null);
   const [filterCode, setFilterCode] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPaused, setIsPaused] = useState(false);
+  const isPausedRef = useRef(false);
   const [isConnected, setIsConnected] = useState(false);
   const consoleBottomRef = useRef(null);
 
   useEffect(() => {
+    isPausedRef.current = isPaused;
+  }, [isPaused]);
+
+  useEffect(() => {
     setLogs([]);
+    setErrorMessage(null);
     setIsConnected(false);
 
     const eventSource = new EventSource(`/api/logs/stream?type=${logType}`);
 
     eventSource.onopen = () => {
       setIsConnected(true);
+      setErrorMessage(null);
     };
 
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
+        if (data.type === 'error') {
+          setErrorMessage(data.message);
+          return;
+        }
         if (data.lines && Array.isArray(data.lines)) {
+          if (isPausedRef.current) return;
           setLogs(prev => {
-            if (isPaused) return prev;
             const updated = [...prev, ...data.lines];
-            return updated.slice(-400);
+            return updated.slice(-500);
           });
         }
       } catch (e) {}
@@ -57,7 +69,7 @@ export default function LogViewer() {
     return () => {
       eventSource.close();
     };
-  }, [logType, isPaused]);
+  }, [logType]);
 
   useEffect(() => {
     if (!isPaused && consoleBottomRef.current) {
@@ -169,9 +181,33 @@ export default function LogViewer() {
 
       {/* Terminal Output */}
       <div className="flex-1 bg-background/95 p-4 overflow-y-auto font-mono text-[11px] leading-relaxed space-y-1 select-text">
-        {filteredLogs.length === 0 ? (
-          <div className="py-12 text-center text-muted-foreground">
-            {isConnected ? 'Waiting for incoming server requests...' : 'Connecting to Nginx log pipe...'}
+        {errorMessage && (
+          <div className="p-3 mb-2 rounded border border-rose-500/50 bg-rose-950/40 text-rose-300 flex items-start space-x-2">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+            <div className="space-y-1">
+              <div className="font-semibold text-xs">Log Pipe Error</div>
+              <div className="text-[11px]">{errorMessage}</div>
+            </div>
+          </div>
+        )}
+
+        {filteredLogs.length === 0 && !errorMessage ? (
+          <div className="py-12 text-center text-muted-foreground flex flex-col items-center justify-center space-y-2">
+            {isConnected ? (
+              logType === 'error' ? (
+                <>
+                  <div className="text-xs text-emerald-400 font-medium">No errors found in /var/log/nginx/error.log</div>
+                  <div className="text-[10px]">Your Nginx web server is currently operating cleanly without faults.</div>
+                </>
+              ) : (
+                <>
+                  <Activity className="h-5 w-5 text-emerald-400 animate-pulse" />
+                  <div className="text-xs">Waiting for incoming server requests...</div>
+                </>
+              )
+            ) : (
+              <div className="text-xs">Connecting to Nginx log pipe...</div>
+            )}
           </div>
         ) : (
           filteredLogs.map((line, idx) => (

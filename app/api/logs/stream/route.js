@@ -50,7 +50,7 @@ export async function GET(request) {
       try {
         if (fs.existsSync(logFilePath)) {
           const content = fs.readFileSync(logFilePath, 'utf8');
-          const lines = content.split('\n').filter(Boolean).slice(-50);
+          const lines = content.split('\n').filter(Boolean).slice(-100);
           sendEvent({ type: 'initial', lines, file: logFileName });
         }
       } catch (e) {
@@ -65,8 +65,19 @@ export async function GET(request) {
         }
       } catch (e) {}
 
+      // Keepalive heartbeat counter
+      let tick = 0;
+
       // Interval watcher for tailing
       const intervalId = setInterval(() => {
+        tick++;
+        // Send heartbeat ping every 15s to keep proxy connections alive
+        if (tick % 15 === 0) {
+          try {
+            controller.enqueue(encoder.encode(': ping\n\n'));
+          } catch (e) {}
+        }
+
         try {
           if (fs.existsSync(logFilePath)) {
             const currentSize = fs.statSync(logFilePath).size;
@@ -80,6 +91,10 @@ export async function GET(request) {
               let chunkData = '';
               streamChunk.on('data', chunk => {
                 chunkData += chunk;
+              });
+
+              streamChunk.on('error', err => {
+                console.error('Log streamer streamChunk error:', err.message);
               });
 
               streamChunk.on('end', () => {
@@ -102,16 +117,19 @@ export async function GET(request) {
       // Clean up on disconnect
       request.signal.addEventListener('abort', () => {
         clearInterval(intervalId);
-        controller.close();
+        try {
+          controller.close();
+        } catch (e) {}
       });
     }
   });
 
   return new Response(stream, {
     headers: {
-      'Content-Type': 'text/event-stream',
+      'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache, no-transform',
       'Connection': 'keep-alive',
+      'X-Accel-Buffering': 'no',
     },
   });
 }
