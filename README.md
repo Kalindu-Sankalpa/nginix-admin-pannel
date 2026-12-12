@@ -1,119 +1,111 @@
-# 🛡️ NginxPulse — VPS & Nginx Admin Control Panel
+<div align="center">
+  <img src="public/icons/icon.svg" alt="NginxPulse Logo" width="72" height="72" />
+  <h1>NginxPulse — VPS &amp; Nginx Admin Control Panel</h1>
+  <p><strong>Graphical web control panel for Nginx reverse proxies, Let's Encrypt SSL certificates, VPS port discovery, and live log streaming</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Next.js-14-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 14" />
+    <img src="https://img.shields.io/badge/SQLite-better--sqlite3-003B57?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite" />
+    <img src="https://img.shields.io/badge/Auth-JWT%20%2B%20WebAuthn%20Passkeys-10B981?style=flat-square" alt="JWT + Passkeys" />
+    <img src="https://img.shields.io/badge/Target-Ubuntu%20%2F%20Debian%20VPS-E95420?style=flat-square&logo=ubuntu&logoColor=white" alt="Ubuntu/Debian" />
+  </p>
+</div>
 
-> **Modern, high-performance Graphical Web Management Panel for Nginx reverse proxies, Let's Encrypt SSL certificates, PM2 application deployments, and live log streaming on Ubuntu/Debian VPS.**
-
----
-
-## 🌟 Key Features
-
-- ⚡ **1-Click Application & Quiz Deployer**: Graphically configure reverse proxies for Next.js, Node.js, PM2, Python, or static websites with custom domains (e.g., `quiz.masteracademy.lk` $\rightarrow$ `127.0.0.1:3000`).
-- 🔍 **VPS Process & Port Detective**: Auto-discovers running PM2 applications and open TCP listening ports (`:3000`, `:3001`, `:5000`) and provides 1-click proxy deployment.
-- 🛡️ **Zero-Downtime Safe Config Engine**: Every configuration update is pre-validated with `nginx -t` in a sandbox before applying. If syntax errors occur, the panel automatically restores the previous working snapshot with 0 downtime.
-- 🔒 **SSL & Let's Encrypt Hub**: Free automated 1-click Let's Encrypt SSL provisioning via Certbot, HTTPS auto-redirect toggles, HTTP/2, and custom SSL certificate uploads.
-- 📜 **Real-Time Live Log Streamer**: Live SSE streaming of `/var/log/nginx/access.log` and `error.log` with status code filtering (2xx, 3xx, 4xx, 5xx, 502 Bad Gateway diagnosis).
-- 📝 **Raw Nginx Config Editor & Rollback Timeline**: Built-in syntax editor for `nginx.conf` and virtual hosts with snapshot history and 1-click rollback.
-- 🚀 **1-Click VPS Installer**: Ready-to-run setup script (`install-vps.sh`) and Systemd service unit.
+**NginxPulse** provides a zero-downtime web interface for managing Nginx virtual hosts, reverse proxies, SSL/TLS certificates, and running VPS services without editing raw server files over SSH for routine deployments.
 
 ---
 
-## 🚀 Quick Start on Linux VPS (Ubuntu / Debian)
+## Screenshots
 
-### Step 1: Clone or Copy to your VPS
-```bash
-git clone <your-repo-url> /var/www/nginx-admin-panel
-cd /var/www/nginx-admin-panel
+| Control Dashboard | Virtual Hosts & Proxies |
+| :---: | :---: |
+| ![NginxPulse Dashboard](docs/screenshots/dashboard.png) | ![NginxPulse Virtual Hosts](docs/screenshots/hosts.png) |
+
+| SSL & TLS Certificates | Safe Config Editor & Backups |
+| :---: | :---: |
+| ![SSL Certificates](docs/screenshots/ssl.png) | ![Config Editor](docs/screenshots/configs.png) |
+
+---
+
+## Key Features
+
+- **Proxy & Virtual Host Wizard**: Graphically configure reverse proxies, static/SPA sites, and HTTP redirects with WebSocket support, HTTP/2, HSTS, basic auth, IP allowlists, and rate limiting.
+- **VPS Process & Port Scanner**: Auto-discovers running PM2 processes and listening TCP ports so unproxied apps can be mapped to a domain in one click.
+- **Zero-Downtime Safe Config Engine**: Every config change is written to `sites-available` and tested with `nginx -t` before symlinking or reloading (`systemctl reload nginx`). Syntax errors trigger an automatic rollback to the previous backup snapshot.
+- **SSL & Let's Encrypt Hub**: 1-click Let's Encrypt provisioning via Certbot, custom certificate imports, and automated renewal status tracking.
+- **Live Log Streamer**: Server-Sent Events (SSE) stream of `/var/log/nginx/access.log` and `error.log` with HTTP status filtering.
+- **Raw Config Editor & Rollback History**: Edit `nginx.conf` or host blocks directly with pre-flight validation and timestamped backups.
+- **Modern Auth**: Bcrypt password authentication, `jose` JWT sessions, and FIDO2/WebAuthn biometric passkey support (`@simplewebauthn/server`).
+
+---
+
+## Safe Config Pipeline
+
+```mermaid
+flowchart LR
+  UI["NginxPulse Web UI"] -->|Generate .conf| Write["Write to sites-available/"]
+  Write --> Test{"nginx -t\nPre-flight Check"}
+  Test -->|Pass| Reload["Symlink to sites-enabled/\n& Graceful Reload"]
+  Test -->|Fail| Rollback["Restore Backup Snapshot\n(Zero Downtime)"]
 ```
 
-### Step 2: Run the 1-Click Installer
-```bash
+---
+
+## Quick Start (Ubuntu / Debian VPS)
+
+Run the automated installer to install Nginx/Certbot (if missing), build the Next.js bundle, and register the `nginxpulse.service` `systemd` unit on port `3005`:
+
+```sh
+git clone https://github.com/Kalindu-Sankalpa/nginix-admin-pannel.git /var/www/nginx-admin-panel
+cd /var/www/nginx-admin-panel
 sudo bash scripts/install-vps.sh
 ```
 
-The installer will:
-1. Install Nginx, Certbot, and build tools if missing.
-2. Configure passwordless sudo for `nginx -t` and `systemctl reload nginx`.
-3. Build the Next.js production bundle.
-4. Install and start the `nginxpulse.service` Systemd background daemon on port `3005`.
-
 ---
 
-## 💻 Manual Setup & Local Development
+## Local Development & Sandbox Mode
 
-### 1. Install Dependencies
-```bash
+You can run and test NginxPulse locally without root privileges or a system Nginx daemon by enabling `DEV_MODE_SIMULATE_NGINX=true` in `.env.local` (see `.env.example`):
+
+```sh
+# 1. Install dependencies
 npm install
-```
 
-### 2. Initialize Database & Admin Account
-```bash
+# 2. Copy environment template (adjust paths/secrets as needed)
+cp .env.example .env.local
+
+# 3. Initialize SQLite database (data/nginxpulse.db) & default admin account
 npm run setup
-```
-*Creates SQLite database in `data/nginxpulse.db` and the root admin account.*
 
-### 3. Run Development Server
-```bash
+# 4. Run unit tests
+npm run test:unit
+
+# 5. Start Next.js dev server on http://localhost:3005
 npm run dev
 ```
-Open **`http://localhost:3005`** in your browser.
 
-**Default Login Credentials:**
+### Default Admin Credentials (from `scripts/setup.js` / `.env.example`)
 - **Email**: `admin@masteracademy.lk`
 - **Password**: `admin123456`
 
+*(Change credentials immediately after initial setup on any live server.)*
+
 ---
 
-## 📁 Project Architecture
+## Project Structure
 
-```
+```text
+nginix-admin-pannel/
 ├── app/
-│   ├── (auth)/login/             # Admin Authentication Portal
-│   ├── api/                      # REST API Route Handlers
-│   │   ├── auth/                 # Login, session validation, logout
-│   │   ├── configs/              # Raw config reader, syntax testing, backups
-│   │   ├── hosts/                # Proxy / Static / Redirect hosts CRUD
-│   │   ├── logs/                 # Server-Sent Events live log streamer
-│   │   ├── nginx/                # Status, syntax test, reload & restart
-│   │   ├── processes/            # VPS PM2 and port discovery
-│   │   ├── settings/             # System paths & credentials
-│   │   └── ssl/                  # Certbot & SSL manager
-│   ├── configs/                  # Raw Config Editor UI
-│   ├── dashboard/                # Main Overview Dashboard
-│   ├── hosts/                    # Virtual Hosts Management Table
-│   ├── logs/                     # Live Terminal Log Viewer
-│   ├── processes/                # VPS App & Port Explorer
-│   ├── settings/                 # Admin Profile & Path Settings
-│   └── ssl/                      # SSL Certificates Management
-├── components/                   # Reusable UI Component Library
-│   ├── HostModal.jsx             # Comprehensive 4-tab host wizard
-│   ├── LogViewer.jsx             # Streaming terminal console
-│   ├── Navbar.jsx                # Top app bar with live status & reload
-│   ├── NginxEditor.jsx           # Syntax editor with pre-flight check
-│   ├── ProcessList.jsx           # Discovered VPS applications
-│   ├── Sidebar.jsx               # Navigation drawer
-│   ├── SslModal.jsx              # SSL issuance & upload modal
-│   └── StatusCard.jsx            # Metric cards
-├── lib/
-│   ├── auth.js                   # JWT & Bcrypt password helpers
-│   ├── db.js                     # SQLite database client & schema migrations
-│   ├── nginx-generator.js        # Production-grade Nginx .conf template builder
-│   ├── nginx-service.js          # Pre-flight tests, sandbox writes & reloads
-│   ├── process-scanner.js        # PM2 & network port discovery
-│   └── ssl-service.js            # Certbot & SSL certificate manager
-├── scripts/
-│   ├── install-vps.sh            # 1-Click Ubuntu/Debian VPS installer
-│   ├── nginxpulse.service        # Systemd background service daemon
-│   ├── setup.js                  # Database initializer
-│   └── test-unit.js              # Automated engine validation tests
+│   ├── (auth)/login/         # Sign-in UI (password + WebAuthn passkeys)
+│   ├── dashboard/            # Overview metrics, detected ports & active hosts
+│   ├── hosts/                # Proxy / static / redirect virtual hosts table
+│   ├── processes/            # VPS PM2 & listening port explorer
+│   ├── ssl/                  # Certbot & custom SSL certificate manager
+│   ├── configs/              # Raw Nginx config editor & backup rollbacks
+│   ├── logs/                 # Real-time SSE access/error log viewer
+│   ├── settings/             # Nginx paths & admin settings
+│   └── api/                  # REST API routes (auth, hosts, nginx, ssl, configs, logs, processes)
+├── components/               # Navbar, Sidebar, HostModal, SslModal, NginxEditor, LogViewer
+├── lib/                      # db.js, auth.js, nginx-generator.js, nginx-service.js, process-scanner.js, ssl-service.js
+└── scripts/                  # setup.js, test-unit.js, install-vps.sh, deploy-to-vps.sh, nginxpulse.service
 ```
-
----
-
-## 🔒 Security & Safe Operations
-
-1. **Sandboxed Configuration Writes**: Configs are written to `sites-available` and verified with `nginx -t` before creating symlinks in `sites-enabled`.
-2. **Automatic Rollbacks**: If `nginx -t` fails, the configuration is immediately reverted to the previous backup snapshot.
-3. **Graceful Zero-Downtime Reloads**: Reloads use `systemctl reload nginx` (or `nginx -s reload`), keeping existing connections alive.
-
----
-
-*© NginxPulse. Built for Master Academy & VPS microservice hosting.*
